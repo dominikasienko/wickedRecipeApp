@@ -99,6 +99,23 @@ struct MealPlanningDateRange: Equatable {
 }
 
 enum MealPlanningCalendar {
+    static func dateToken(for date: Date, calendar: Calendar = .current) -> String {
+        let components = calendar.dateComponents([.year, .month, .day], from: date)
+        guard let year = components.year, let month = components.month, let day = components.day else {
+            return "invalid"
+        }
+        return String(format: "%04d-%02d-%02d", year, month, day)
+    }
+
+    static func accessibilityIdentifier(for date: Date, calendar: Calendar = .current) -> String {
+        "mealPlanner.day.\(dateToken(for: date, calendar: calendar))"
+    }
+
+    static func entryAccessibilityIdentifier(for entry: MealPlanEntry, calendar: Calendar = .current) -> String {
+        let documentID = entry.id ?? entry.recipeId
+        return "mealPlanner.entry.\(dateToken(for: entry.date, calendar: calendar)).\(entry.canonicalMealType).\(documentID)"
+    }
+
     static func configured(
         locale: Locale = .current,
         firstWeekday: Int? = nil,

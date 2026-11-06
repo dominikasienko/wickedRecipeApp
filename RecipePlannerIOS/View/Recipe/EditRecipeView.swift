@@ -505,24 +505,12 @@ struct EditableRecipeImagePicker: View {
                             .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
                     )
             }
-            else if let urlString = originalImageURL, let url = URL(string: urlString) {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .empty:
-                        ProgressView()
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .scaledToFill()
-                            .frame(maxWidth: .infinity, minHeight: imageHeight, maxHeight: imageHeight)
-                            .clipped()
-                            .cornerRadius(cornerRadius)
-                    case .failure:
-                        placeholderView
-                    @unknown default:
-                        placeholderView
-                    }
-                }
+            else if let path = originalImageURL, !path.isEmpty {
+                AsyncImageView(urlString: path)
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity, minHeight: imageHeight, maxHeight: imageHeight)
+                    .clipped()
+                    .cornerRadius(cornerRadius)
             }
             else {
                 placeholderView

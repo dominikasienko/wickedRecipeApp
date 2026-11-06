@@ -43,6 +43,25 @@ struct ShoppingListView: View {
 
                 ScrollView {
                     VStack(spacing: 18) {
+                        if shoppingListManager.hasSyncError {
+                            HStack(alignment: .top, spacing: 10) {
+                                Image(systemName: "exclamationmark.icloud.fill")
+                                    .foregroundStyle(Color.glindaPink)
+                                Text("Shopping list changes couldn't be synced. Your saved list is still available on this device.")
+                                    .font(.caption)
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Button("Retry") {
+                                    shoppingListManager.retryCloudSync()
+                                }
+                                .font(.caption.weight(.semibold))
+                                .tint(.wickedGreen)
+                                .accessibilityIdentifier("shoppingList.retrySync")
+                            }
+                            .padding(12)
+                            .background(Color.glindaPink.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                        }
+
                         PlanningPeriodDisplay(manager: shoppingListManager)
 
                         DisclosureGroup(isExpanded: $isGeneratorExpanded) {

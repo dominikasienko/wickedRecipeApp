@@ -7,12 +7,14 @@
 
 import SwiftUI
 import UIKit
+import FirebaseStorage
 
 struct AsyncImageView: View {
     let urlString: String
     
     @State private var image: UIImage?
     @State private var isLoading: Bool = true
+    @State private var storageManager = StorageManager()
     
     var body: some View {
         Group {
@@ -29,31 +31,21 @@ struct AsyncImageView: View {
                     .foregroundColor(.gray)
             }
         }
-        .task {
+        .task(id: urlString) {
             await loadImage()
         }
     }
     
     private func loadImage() async {
-        guard let url = URL(string: urlString) else {
-            isLoading = false
-            return
-        }
-        
         do {
-            let (data, _) = try await URLSession.shared.data(from: url)
-            
-            await MainActor.run {
-                if let loadedImage = UIImage(data: data) {
-                    self.image = loadedImage
-                }
-                self.isLoading = false
+            let data = try await storageManager.loadImageData(from: urlString)
+            if let loadedImage = UIImage(data: data) {
+                image = loadedImage
             }
+            isLoading = false
         } catch {
-            print("AsyncImageView: Image request failed.")
-            await MainActor.run {
-                self.isLoading = false
-            }
+            image = nil
+            isLoading = false
         }
     }
 }

@@ -1,5 +1,7 @@
 import Foundation
 import Observation
+import FirebaseAuth
+import FirebaseFirestore
 
 @Observable
 class ShoppingListManager {
@@ -12,7 +14,19 @@ class ShoppingListManager {
         let endDate: Date?
     }
 
+    private struct CloudShoppingList: Codable {
+        let userId: String
+        var items: [ShoppingListItem]
+        var startDate: Date?
+        var endDate: Date?
+        var updatedAt: Date
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let db = Firestore.firestore()
+    @ObservationIgnored private var cloudListener: ListenerRegistration?
+    @ObservationIgnored private var cloudSaveTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingCloudSnapshot: CloudShoppingList?
     @ObservationIgnored private var activeUserID: String?
     @ObservationIgnored private var storageKey: String
     @ObservationIgnored private var dateKey: String
@@ -20,6 +34,7 @@ class ShoppingListManager {
     var shoppingList: [ShoppingListItem] = []
     var currentStartDate: Date?
     var currentEndDate: Date?
+    private(set) var hasSyncError = false
 
     init(defaults: UserDefaults = .standard, userID: String? = nil) {
         self.defaults = defaults
@@ -49,6 +64,7 @@ class ShoppingListManager {
 
         if defaults.data(forKey: storageKey) != nil || defaults.data(forKey: dateKey) != nil {
             loadStoredList()
+            startCloudSyncIfAuthenticated(for: userID)
             return
         }
 
@@ -64,6 +80,7 @@ class ShoppingListManager {
             defaults.set(true, forKey: Self.migrationKey)
             loadStoredList()
         }
+        startCloudSyncIfAuthenticated(for: userID)
     }
 
     private func loadStoredList() {
@@ -91,8 +108,101 @@ class ShoppingListManager {
             defaults.set(try JSONEncoder().encode(shoppingList), forKey: storageKey)
             let period = PlanningPeriod(startDate: currentStartDate, endDate: currentEndDate)
             defaults.set(try JSONEncoder().encode(period), forKey: dateKey)
+            scheduleCloudSave()
         } catch {
             print("Failed to save shopping list: \(error.localizedDescription)")
+        }
+    }
+
+    private func startCloudSyncIfAuthenticated(for userID: String) {
+        guard Auth.auth().currentUser?.uid == userID else { return }
+        cloudListener?.remove()
+        let document = db.collection("users").document(userID)
+            .collection("shoppingLists").document("current")
+        cloudListener = document.addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, error in
+            guard let self else { return }
+            Task { @MainActor in
+                guard self.activeUserID == userID,
+                      Auth.auth().currentUser?.uid == userID else { return }
+                if error != nil {
+                    self.hasSyncError = true
+                    return
+                }
+                guard let snapshot,
+                      !snapshot.metadata.isFromCache,
+                      !snapshot.metadata.hasPendingWrites,
+                      self.pendingCloudSnapshot == nil else { return }
+                if snapshot.exists {
+                    do {
+                        let cloudList = try snapshot.data(as: CloudShoppingList.self)
+                        guard cloudList.userId == userID else {
+                            self.hasSyncError = true
+                            return
+                        }
+                        self.shoppingList = cloudList.items
+                        self.currentStartDate = cloudList.startDate
+                        self.currentEndDate = cloudList.endDate
+                        try self.persistLocalSnapshot()
+                        self.hasSyncError = false
+                    } catch {
+                        self.hasSyncError = true
+                    }
+                } else {
+                    self.scheduleCloudSave()
+                }
+            }
+        }
+    }
+
+    private func persistLocalSnapshot() throws {
+        defaults.set(try JSONEncoder().encode(shoppingList), forKey: storageKey)
+        let period = PlanningPeriod(startDate: currentStartDate, endDate: currentEndDate)
+        defaults.set(try JSONEncoder().encode(period), forKey: dateKey)
+    }
+
+    private func scheduleCloudSave() {
+        guard let userID = activeUserID,
+              Auth.auth().currentUser?.uid == userID else { return }
+        cloudSaveTask?.cancel()
+        let snapshot = CloudShoppingList(
+            userId: userID,
+            items: shoppingList,
+            startDate: currentStartDate,
+            endDate: currentEndDate,
+            updatedAt: Date()
+        )
+        pendingCloudSnapshot = snapshot
+        cloudSaveTask = Task { @MainActor in
+            do {
+                try await Task.sleep(for: .milliseconds(350))
+                guard self.activeUserID == userID,
+                      Auth.auth().currentUser?.uid == userID else { return }
+                var data = try Firestore.Encoder().encode(snapshot)
+                data["updatedAt"] = FieldValue.serverTimestamp()
+                try await self.db.collection("users").document(userID)
+                    .collection("shoppingLists").document("current")
+                    .setData(data)
+                guard !Task.isCancelled,
+                      self.activeUserID == userID,
+                      Auth.auth().currentUser?.uid == userID else { return }
+                self.pendingCloudSnapshot = nil
+                self.hasSyncError = false
+            } catch is CancellationError {
+                return
+            } catch {
+                self.hasSyncError = true
+            }
+        }
+    }
+
+    func retryCloudSync() {
+        guard let userID = activeUserID,
+              Auth.auth().currentUser?.uid == userID else { return }
+        hasSyncError = false
+        if pendingCloudSnapshot != nil {
+            scheduleCloudSave()
+        } else {
+            startCloudSyncIfAuthenticated(for: userID)
         }
     }
 
@@ -151,12 +261,18 @@ class ShoppingListManager {
     /// Clears only in-memory state when signing out; persisted account data remains
     /// available when that same account signs in again.
     func clearLocalData() {
+        cloudListener?.remove()
+        cloudListener = nil
+        cloudSaveTask?.cancel()
+        cloudSaveTask = nil
+        pendingCloudSnapshot = nil
         shoppingList = []
         currentStartDate = nil
         currentEndDate = nil
         activeUserID = nil
         storageKey = Self.legacyStorageKey
         dateKey = Self.legacyDateKey
+        hasSyncError = false
     }
 
     func regenerate(

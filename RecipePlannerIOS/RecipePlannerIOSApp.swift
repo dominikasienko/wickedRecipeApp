@@ -1,6 +1,7 @@
 import SwiftUI
 import FirebaseCore 
 import FirebaseAuth
+import FirebaseAppCheck
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     
@@ -8,6 +9,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+        AppCheck.setAppCheckProviderFactory(WickedRecipeAppCheckProviderFactory())
         FirebaseApp.configure()
         print("Firebase has been successfully configured.")
         

@@ -1,0 +1,303 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function owns(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isTimestamp(value) {
+      return value is timestamp;
+    }
+
+    function ownsRecipe(uid, recipeId) {
+      let recipePath = /databases/$(database)/documents/recipes/$(recipeId);
+      return exists(recipePath) && get(recipePath).data.userId == uid;
+    }
+
+    function profileFieldsAreValid(uid, data) {
+      return data.keys().hasAll([
+          'uid', 'firstName', 'lastName', 'dateOfBirth', 'weight', 'height',
+          'gender', 'activityLevel', 'selectedDiets'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'firstName', 'lastName', 'dateOfBirth', 'weight',
+          'referenceWeightKg', 'height', 'gender', 'activityLevel',
+          'selectedDiets', 'weightGoal', 'profileImageURL',
+          'canUseGeneralEstimates', 'ageEligibilityConfirmedAt',
+          'healthDataConsentAt', 'privacyPolicyVersion', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.firstName is string && data.firstName.size() <= 80
+        && data.lastName is string && data.lastName.size() <= 80
+        && isTimestamp(data.dateOfBirth) && data.dateOfBirth < request.time
+        && data.weight is number && data.weight >= 30 && data.weight <= 300
+        && data.height is number && data.height >= 120 && data.height <= 250
+        && data.gender in ['man', 'woman', 'other']
+        && data.activityLevel in ['', 'inactive', 'lowActive', 'active', 'veryActive']
+        && data.selectedDiets is list && data.selectedDiets.size() <= 20
+        && (!data.keys().hasAny(['referenceWeightKg'])
+            || data.referenceWeightKg == null
+            || (data.referenceWeightKg is number && data.referenceWeightKg >= 30 && data.referenceWeightKg <= 300))
+        && (!data.keys().hasAny(['weightGoal'])
+            || data.weightGoal == null
+            || data.weightGoal in ['lose', 'maintain', 'gain'])
+        && (!data.keys().hasAny(['profileImageURL'])
+            || data.profileImageURL == null
+            || (data.profileImageURL is string && data.profileImageURL.size() <= 2048))
+        && (!data.keys().hasAny(['canUseGeneralEstimates'])
+            || data.canUseGeneralEstimates == null
+            || data.canUseGeneralEstimates is bool)
+        && (!data.keys().hasAny(['ageEligibilityConfirmedAt'])
+            || data.ageEligibilityConfirmedAt == null
+            || isTimestamp(data.ageEligibilityConfirmedAt))
+        && (!data.keys().hasAny(['healthDataConsentAt'])
+            || data.healthDataConsentAt == null
+            || isTimestamp(data.healthDataConsentAt))
+        && (!data.keys().hasAny(['privacyPolicyVersion'])
+            || data.privacyPolicyVersion == null
+            || (data.privacyPolicyVersion is string && data.privacyPolicyVersion.size() <= 40));
+    }
+
+    function validMealPlan(uid, data) {
+      return data.keys().hasAll([
+          'userId', 'date', 'mealType', 'recipeId', 'recipeName', 'plannedServings',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'date', 'mealType', 'recipeId', 'recipeName', 'plannedServings',
+          'createdAt', 'updatedAt'
+        ])
+        && data.userId == uid
+        && isTimestamp(data.date)
+        && data.mealType in ['breakfast', 'lunch', 'dinner', 'snack']
+        && data.recipeId is string && data.recipeId.matches('^[^/]{1,200}$')
+        && data.recipeName is string && data.recipeName.size() > 0 && data.recipeName.size() <= 160
+        && data.plannedServings is int && data.plannedServings >= 1 && data.plannedServings <= 20
+        && isTimestamp(data.createdAt) && isTimestamp(data.updatedAt);
+    }
+
+    function validWaterRecord(uid, data) {
+      return data.keys().hasAll(['userId', 'entries', 'amountMl', 'timestamp'])
+        && data.keys().hasOnly([
+          'userId', 'entries', 'amountMl', 'timestamp', 'dailyTargetDate',
+          'dailyTargetMl', 'dailyTargetMethod', 'dailyTargetRecordedAt',
+          'dailyTargetUnavailableReason'
+        ])
+        && data.userId == uid
+        && data.entries is list && data.entries.size() <= 500
+        && data.amountMl is number && data.amountMl >= 0 && data.amountMl <= 0
+        && isTimestamp(data.timestamp)
+        && (!data.keys().hasAny(['dailyTargetDate']) || data.dailyTargetDate == null || isTimestamp(data.dailyTargetDate))
+        && (!data.keys().hasAny(['dailyTargetRecordedAt']) || data.dailyTargetRecordedAt == null || isTimestamp(data.dailyTargetRecordedAt))
+        && (!data.keys().hasAny(['dailyTargetMl']) || data.dailyTargetMl == null || (data.dailyTargetMl is number && data.dailyTargetMl >= 0 && data.dailyTargetMl <= 20000))
+        && (!data.keys().hasAny(['dailyTargetMethod']) || data.dailyTargetMethod == null || data.dailyTargetMethod in ['unavailable', 'ncez_30_ml_per_kg'])
+        && (!data.keys().hasAny(['dailyTargetUnavailableReason']) || data.dailyTargetUnavailableReason == null || data.dailyTargetUnavailableReason in [
+          'consent_or_eligible_profile_unavailable', 'adult_estimate_only',
+          'valid_height_and_weight_required', 'clinician_reference_weight_required',
+          'valid_reference_weight_required', 'estimate_unavailable'
+        ]);
+    }
+
+    function validRecipe(uid, recipeId, data) {
+      return data.keys().hasAll([
+          'userId', 'name', 'category', 'preparationTimeMinutes', 'servings',
+          'ingredients', 'instructions', 'dateAdded', 'isFavorite', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'name', 'category', 'preparationTimeMinutes', 'servings',
+          'ingredients', 'instructions', 'sections', 'notes', 'imageURL', 'nutrition',
+          'dateAdded', 'isFavorite', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == uid
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 160
+        && data.category in [
+          'BASICS', 'BREAKFAST & BRUNCH', 'APPETIZERS, SIDES & SALADS',
+          'SOUP, STEW & CURRY', 'LUNCH & DINNER', 'PASTA & GNOCCHI',
+          'QUICK & EASY', 'PIZZA, SANDWICHES & BURGER', 'CAKE',
+          'FINGERFOOD & SNACKS', 'SWEETS & DESSERT'
+        ]
+        && data.preparationTimeMinutes is int && data.preparationTimeMinutes >= 0 && data.preparationTimeMinutes <= 1440
+        && data.servings is int && data.servings >= 1 && data.servings <= 100
+        && data.ingredients is list && data.ingredients.size() >= 1 && data.ingredients.size() <= 100
+        && data.instructions is list && data.instructions.size() >= 1 && data.instructions.size() <= 100
+        && isTimestamp(data.dateAdded)
+        && isTimestamp(data.createdAt)
+        && isTimestamp(data.updatedAt)
+        && data.isFavorite is bool
+        && (!data.keys().hasAny(['sections']) || data.sections == null || (data.sections is list && data.sections.size() <= 30))
+        && (!data.keys().hasAny(['notes']) || data.notes == null || (data.notes is string && data.notes.size() <= 4000))
+        && (!data.keys().hasAny(['imageURL']) || data.imageURL == null || (data.imageURL is string && data.imageURL.size() <= 2048))
+        && (!data.keys().hasAny(['nutrition']) || data.nutrition == null || data.nutrition is map);
+    }
+
+    function validShoppingList(uid, data) {
+      return data.keys().hasAll(['userId', 'items', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'items', 'startDate', 'endDate', 'updatedAt'])
+        && data.userId == uid
+        && data.items is list && data.items.size() <= 1000
+        && (!data.keys().hasAny(['startDate']) || data.startDate == null || isTimestamp(data.startDate))
+        && (!data.keys().hasAny(['endDate']) || data.endDate == null || isTimestamp(data.endDate))
+        && isTimestamp(data.updatedAt);
+    }
+
+    function validSettings(uid, data) {
+      let preferences = data.preferences;
+      return data.keys().hasAll(['userId', 'preferences', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'preferences', 'updatedAt'])
+        && data.userId == uid
+        && preferences is map
+        && preferences.keys().hasOnly([
+          'waterReminderEnabled', 'waterReminderIntervalHours', 'waterReminderQuietHoursEnabled',
+          'waterReminderQuietStartHour', 'waterReminderQuietEndHour', 'weightUnitPreference',
+          'heightUnitPreference', 'volumeUnitPreference', 'energyUnitPreference',
+          'clockFormatPreference', 'weekStartDay', 'defaultMealType',
+          'hydrationDefaultDrinkTypeRaw', 'hydrationDefaultVolumeMl', 'hydrationPreferredMilkRaw',
+          'hydrationFavoriteDrinkIDs', 'selectedWickedCharacter', 'highContrastMode',
+          'reduceMotionEnabled', 'hapticsEnabled', 'appLanguagePreference'
+        ])
+        && (!preferences.keys().hasAny(['waterReminderEnabled']) || preferences.waterReminderEnabled is bool)
+        && (!preferences.keys().hasAny(['waterReminderIntervalHours']) || preferences.waterReminderIntervalHours in [2, 3, 4, 6])
+        && (!preferences.keys().hasAny(['waterReminderQuietHoursEnabled']) || preferences.waterReminderQuietHoursEnabled is bool)
+        && (!preferences.keys().hasAny(['waterReminderQuietStartHour']) || (preferences.waterReminderQuietStartHour is int && preferences.waterReminderQuietStartHour >= 0 && preferences.waterReminderQuietStartHour <= 23))
+        && (!preferences.keys().hasAny(['waterReminderQuietEndHour']) || (preferences.waterReminderQuietEndHour is int && preferences.waterReminderQuietEndHour >= 0 && preferences.waterReminderQuietEndHour <= 23))
+        && (!preferences.keys().hasAny(['weightUnitPreference']) || preferences.weightUnitPreference in ['kg', 'lb'])
+        && (!preferences.keys().hasAny(['heightUnitPreference']) || preferences.heightUnitPreference in ['cm', 'ft + in'])
+        && (!preferences.keys().hasAny(['volumeUnitPreference']) || preferences.volumeUnitPreference in ['ml', 'oz'])
+        && (!preferences.keys().hasAny(['energyUnitPreference']) || preferences.energyUnitPreference in ['kcal', 'kJ'])
+        && (!preferences.keys().hasAny(['clockFormatPreference']) || preferences.clockFormatPreference in ['System', '24-hour', '12-hour'])
+        && (!preferences.keys().hasAny(['weekStartDay']) || preferences.weekStartDay in [1, 2, 7])
+        && (!preferences.keys().hasAny(['defaultMealType']) || preferences.defaultMealType in ['breakfast', 'lunch', 'dinner', 'snack'])
+        && (!preferences.keys().hasAny(['hydrationDefaultDrinkTypeRaw']) || preferences.hydrationDefaultDrinkTypeRaw in ['water', 'espresso', 'doubleEspresso', 'cappuccinoSmall', 'cappuccinoLarge', 'orangeJuice', 'tea'])
+        && (!preferences.keys().hasAny(['hydrationDefaultVolumeMl']) || (preferences.hydrationDefaultVolumeMl is number && preferences.hydrationDefaultVolumeMl >= 1 && preferences.hydrationDefaultVolumeMl <= 5000))
+        && (!preferences.keys().hasAny(['hydrationPreferredMilkRaw']) || preferences.hydrationPreferredMilkRaw in ['regular', 'threeTwo', 'oat', 'soy', 'almond'])
+        && (!preferences.keys().hasAny(['hydrationFavoriteDrinkIDs']) || (preferences.hydrationFavoriteDrinkIDs is string && preferences.hydrationFavoriteDrinkIDs.size() <= 1024))
+        && (!preferences.keys().hasAny(['selectedWickedCharacter']) || preferences.selectedWickedCharacter in ['Elphaba', 'Glinda', 'Fiyero'])
+        && (!preferences.keys().hasAny(['highContrastMode']) || preferences.highContrastMode is bool)
+        && (!preferences.keys().hasAny(['reduceMotionEnabled']) || preferences.reduceMotionEnabled is bool)
+        && (!preferences.keys().hasAny(['hapticsEnabled']) || preferences.hapticsEnabled is bool)
+        && (!preferences.keys().hasAny(['appLanguagePreference']) || preferences.appLanguagePreference in ['system', 'en', 'de', 'es', 'fr', 'it', 'pl'])
+        && isTimestamp(data.updatedAt);
+    }
+
+    match /users/{uid} {
+      allow get: if owns(uid);
+      allow list: if false;
+      allow create: if owns(uid)
+        && profileFieldsAreValid(uid, request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if owns(uid)
+        && profileFieldsAreValid(uid, request.resource.data)
+        && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'firstName', 'lastName', 'dateOfBirth', 'weight', 'referenceWeightKg',
+          'height', 'gender', 'activityLevel', 'selectedDiets', 'weightGoal',
+          'profileImageURL', 'canUseGeneralEstimates', 'ageEligibilityConfirmedAt',
+          'healthDataConsentAt', 'privacyPolicyVersion', 'updatedAt'
+        ]);
+      // Only the trusted deletion function removes the profile root and descendants.
+      allow delete: if false;
+
+      match /mealPlan/{entryId} {
+        allow read: if owns(uid);
+        allow create: if owns(uid) && validMealPlan(uid, request.resource.data)
+          && ownsRecipe(uid, request.resource.data.recipeId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if owns(uid) && validMealPlan(uid, request.resource.data)
+          && request.resource.data.userId == resource.data.userId
+          && (request.resource.data.recipeId == resource.data.recipeId
+              || ownsRecipe(uid, request.resource.data.recipeId))
+          && ((resource.data.keys().hasAny(['createdAt'])
+                && request.resource.data.createdAt == resource.data.createdAt)
+              || (!resource.data.keys().hasAny(['createdAt'])
+                && request.resource.data.createdAt == request.time))
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'date', 'mealType', 'recipeId', 'recipeName', 'plannedServings', 'createdAt', 'updatedAt'
+          ]);
+        allow delete: if owns(uid);
+      }
+
+      match /waterRecords/{recordId} {
+        allow read: if owns(uid);
+        allow create: if owns(uid) && validWaterRecord(uid, request.resource.data);
+        allow update: if owns(uid) && validWaterRecord(uid, request.resource.data)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'entries', 'amountMl', 'timestamp', 'dailyTargetDate', 'dailyTargetMl',
+            'dailyTargetMethod', 'dailyTargetRecordedAt', 'dailyTargetUnavailableReason'
+          ]);
+        allow delete: if owns(uid);
+      }
+
+      match /shoppingLists/{listId} {
+        allow read: if owns(uid);
+        allow create: if owns(uid) && validShoppingList(uid, request.resource.data)
+          && request.resource.data.updatedAt == request.time;
+        allow update: if owns(uid) && validShoppingList(uid, request.resource.data)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'items', 'startDate', 'endDate', 'updatedAt'
+          ]);
+        allow delete: if owns(uid);
+      }
+
+      match /settings/{settingId} {
+        allow read: if owns(uid);
+        allow create: if owns(uid) && validSettings(uid, request.resource.data)
+          && request.resource.data.updatedAt == request.time;
+        allow update: if owns(uid) && validSettings(uid, request.resource.data)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['preferences', 'updatedAt']);
+        allow delete: if owns(uid);
+      }
+
+      match /auditEvents/{eventId} {
+        allow read: if owns(uid);
+        allow create, update, delete: if false;
+      }
+    }
+
+    // This collection contains only private user-created recipes. Public recipe data
+    // is currently fetched from external food catalogues, not from this collection.
+    match /recipes/{recipeId} {
+      allow get, list: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn()
+        && validRecipe(request.auth.uid, recipeId, request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if signedIn()
+        && resource.data.userId == request.auth.uid
+        && validRecipe(request.auth.uid, recipeId, request.resource.data)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.dateAdded == resource.data.dateAdded
+        && ((resource.data.keys().hasAny(['createdAt'])
+              && request.resource.data.createdAt == resource.data.createdAt)
+            || (!resource.data.keys().hasAny(['createdAt'])
+              && request.resource.data.createdAt == resource.data.dateAdded))
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'category', 'preparationTimeMinutes', 'servings', 'ingredients',
+          'instructions', 'sections', 'notes', 'imageURL', 'nutrition', 'isFavorite', 'createdAt', 'updatedAt'
+        ]);
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /accountDeletionMarkers/{markerId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -18,6 +18,8 @@ struct MealPlanEntry: Codable, Identifiable {
     var recipeName: String
     
     var plannedServings: Int
+    var createdAt: Date?
+    var updatedAt: Date?
 
     var canonicalMealType: String {
         AppOptionCatalog.canonicalValue(for: mealType, in: AppOptionCatalog.mealTypes)
@@ -27,13 +29,15 @@ struct MealPlanEntry: Codable, Identifiable {
         AppOptionCatalog.localizedTitle(for: mealType, in: AppOptionCatalog.mealTypes)
     }
     
-    init(userId: String, date: Date, mealType: String, recipeId: String, recipeName: String, plannedServings: Int) {
+    init(userId: String, date: Date, mealType: String, recipeId: String, recipeName: String, plannedServings: Int, createdAt: Date? = nil, updatedAt: Date? = nil) {
         self.userId = userId
         self.date = date.startOfDay
         self.mealType = mealType
         self.recipeId = recipeId
         self.recipeName = recipeName
         self.plannedServings = plannedServings
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
 }
 

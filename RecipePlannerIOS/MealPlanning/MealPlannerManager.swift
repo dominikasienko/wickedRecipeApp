@@ -15,6 +15,9 @@ enum MealPlanMutationError: LocalizedError {
     case invalidEntry
     case ownershipMismatch
     case missingEntryIdentifier
+    case recipeUnavailable
+    case plannedMealNotFound
+    case assignmentIdentifierConflict
 
     var errorDescription: String? {
         switch self {
@@ -22,6 +25,9 @@ enum MealPlanMutationError: LocalizedError {
         case .invalidEntry: "The planned meal contains invalid information."
         case .ownershipMismatch: "You can only change meals in your own plan."
         case .missingEntryIdentifier: "The planned meal could not be identified."
+        case .recipeUnavailable: "That saved recipe is no longer available in your account. Choose another recipe and try again."
+        case .plannedMealNotFound: "This planned meal no longer exists. Refresh the calendar and try again."
+        case .assignmentIdentifierConflict: "This meal assignment identifier is already in use. Reopen the planner and try again."
         }
     }
 }
@@ -32,6 +38,7 @@ class MealPlannerManager {
     private var listenerRegistration: ListenerRegistration?
     
     var allMealPlanEntries: [MealPlanEntry] = []
+    private(set) var listenerError: String?
     
     private let userId: String
     
@@ -57,7 +64,7 @@ class MealPlannerManager {
             guard let self = self else { return }
             
             if let error = error {
-                print("Meal plan listening error: \(error.localizedDescription)")
+                self.listenerError = error.localizedDescription
                 return
             }
             
@@ -67,8 +74,14 @@ class MealPlannerManager {
             }
             
             // Mapowanie i sortowanie wpisów
+            var hasInvalidDocuments = false
             let fetchedEntries = documents.compactMap { doc -> MealPlanEntry? in
-                try? doc.data(as: MealPlanEntry.self)
+                do {
+                    return try doc.data(as: MealPlanEntry.self)
+                } catch {
+                    hasInvalidDocuments = true
+                    return nil
+                }
             }
             
             let sortedEntries = fetchedEntries.sorted { entry1, entry2 in
@@ -80,9 +93,13 @@ class MealPlannerManager {
                 }
                 return entry1.date.timeIntervalSinceReferenceDate < entry2.date.timeIntervalSinceReferenceDate
             }
+            let didFindInvalidDocuments = hasInvalidDocuments
             
             DispatchQueue.main.async {
                 self.allMealPlanEntries = sortedEntries
+                self.listenerError = didFindInvalidDocuments
+                    ? MealPlanMutationError.invalidEntry.localizedDescription
+                    : nil
             }
         }
     }
@@ -94,9 +111,44 @@ class MealPlannerManager {
 
         let collectionRef = db.collection("users").document(userId)
             .collection("mealPlan")
-        let document = collectionRef.document()
-        let data = try Firestore.Encoder().encode(entry)
-        try await document.setData(data)
+        let document: DocumentReference
+        if let entryID = entry.id {
+            document = collectionRef.document(entryID)
+            let existing = try await document.getDocument()
+            if existing.exists {
+                guard let saved = try? existing.data(as: MealPlanEntry.self),
+                      saved.userId == userId,
+                      Calendar.current.isDate(saved.date, inSameDayAs: entry.date),
+                      saved.canonicalMealType == entry.canonicalMealType,
+                      saved.recipeId == entry.recipeId,
+                      saved.plannedServings == entry.plannedServings else {
+                    throw MealPlanMutationError.assignmentIdentifierConflict
+                }
+                await MainActor.run {
+                    self.upsert(saved)
+                    self.listenerError = nil
+                }
+                return
+            }
+        } else {
+            document = collectionRef.document()
+        }
+        let recipe = try await verifiedRecipe(withID: entry.recipeId)
+        var storedEntry = entry
+        storedEntry.recipeName = recipe.name
+        storedEntry.id = document.documentID
+        storedEntry.createdAt = Date()
+        storedEntry.updatedAt = Date()
+        let data = try Firestore.Encoder().encode(storedEntry)
+        var write = data
+        write["createdAt"] = FieldValue.serverTimestamp()
+        write["updatedAt"] = FieldValue.serverTimestamp()
+        try await document.setData(write)
+
+        await MainActor.run {
+            self.upsert(storedEntry)
+            self.listenerError = nil
+        }
     }
 
     /// Updates the existing Firestore document so each planned meal keeps its own stable ID.
@@ -107,10 +159,38 @@ class MealPlannerManager {
             throw MealPlanMutationError.missingEntryIdentifier
         }
 
-        let data = try Firestore.Encoder().encode(entry)
-        try await db.collection("users").document(userId)
+        let document = db.collection("users").document(userId)
             .collection("mealPlan").document(entryID)
-            .setData(data, merge: false)
+        let snapshot = try await document.getDocument()
+        guard snapshot.exists else { throw MealPlanMutationError.plannedMealNotFound }
+        guard snapshot.data()?["userId"] as? String == userId else {
+            throw MealPlanMutationError.ownershipMismatch
+        }
+
+        var storedEntry = entry
+        if entry.recipeId != snapshot.data()?["recipeId"] as? String {
+            let recipe = try await verifiedRecipe(withID: entry.recipeId)
+            storedEntry.recipeName = recipe.name
+        }
+        var write: [String: Any] = [
+            "userId": userId,
+            "date": Timestamp(date: storedEntry.date),
+            "mealType": storedEntry.canonicalMealType,
+            "recipeId": storedEntry.recipeId,
+            "recipeName": storedEntry.recipeName,
+            "plannedServings": storedEntry.plannedServings,
+            "updatedAt": FieldValue.serverTimestamp()
+        ]
+        if snapshot.data()?["createdAt"] == nil {
+            write["createdAt"] = FieldValue.serverTimestamp()
+        }
+        try await document.setData(write, merge: true)
+
+        storedEntry.updatedAt = Date()
+        await MainActor.run {
+            self.upsert(storedEntry)
+            self.listenerError = nil
+        }
     }
 
     static func validate(entry: MealPlanEntry, authenticatedUserID: String?) throws {
@@ -121,11 +201,78 @@ class MealPlannerManager {
             throw MealPlanMutationError.ownershipMismatch
         }
         guard !entry.recipeId.isEmpty,
+              entry.recipeId.count <= 200,
+              !entry.recipeId.contains("/"),
+              entry.id.map({ !$0.isEmpty && $0.count <= 200 && !$0.contains("/") }) ?? true,
               !entry.recipeName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              entry.recipeName.count <= 160,
               (1...20).contains(entry.plannedServings),
               AppOptionCatalog.contains(entry.canonicalMealType, in: AppOptionCatalog.mealTypes),
               entry.date.timeIntervalSince1970.isFinite else {
             throw MealPlanMutationError.invalidEntry
+        }
+    }
+
+    static func makeEntry(
+        recipe: Recipe,
+        userID: String,
+        date: Date,
+        mealType: String,
+        plannedServings: Int,
+        calendar: Calendar = .current
+    ) throws -> MealPlanEntry {
+        guard let recipeID = recipe.id, !recipeID.isEmpty else {
+            throw MealPlanMutationError.invalidEntry
+        }
+        guard recipe.userId == userID else {
+            throw MealPlanMutationError.ownershipMismatch
+        }
+
+        var entry = MealPlanEntry(
+            userId: userID,
+            date: date,
+            mealType: mealType,
+            recipeId: recipeID,
+            recipeName: recipe.name,
+            plannedServings: plannedServings
+        )
+        entry.date = calendar.startOfDay(for: date)
+        try validate(entry: entry, authenticatedUserID: userID)
+        return entry
+    }
+
+    private func verifiedRecipe(withID recipeID: String) async throws -> Recipe {
+        guard Auth.auth().currentUser?.uid == userId else {
+            throw Auth.auth().currentUser == nil
+                ? MealPlanMutationError.unauthenticated
+                : MealPlanMutationError.ownershipMismatch
+        }
+        let snapshot = try await db.collection("recipes").document(recipeID).getDocument()
+        guard snapshot.exists,
+              let recipe = try? snapshot.data(as: Recipe.self),
+              recipe.userId == userId else {
+            throw MealPlanMutationError.recipeUnavailable
+        }
+        guard Auth.auth().currentUser?.uid == userId else {
+            throw MealPlanMutationError.ownershipMismatch
+        }
+        return recipe
+    }
+
+    @MainActor
+    private func upsert(_ entry: MealPlanEntry) {
+        if let index = allMealPlanEntries.firstIndex(where: { $0.id == entry.id }) {
+            allMealPlanEntries[index] = entry
+        } else {
+            allMealPlanEntries.append(entry)
+        }
+        allMealPlanEntries.sort { lhs, rhs in
+            if lhs.date.isSameDay(as: rhs.date) {
+                let order = AppOptionCatalog.mealTypes.map(\.id)
+                return (order.firstIndex(of: lhs.canonicalMealType) ?? 0)
+                    < (order.firstIndex(of: rhs.canonicalMealType) ?? 0)
+            }
+            return lhs.date < rhs.date
         }
     }
     
@@ -144,6 +291,11 @@ class MealPlannerManager {
             .collection("mealPlan")
             .document(entryId)
             .delete()
+
+        await MainActor.run {
+            self.allMealPlanEntries.removeAll { $0.id == entryId }
+            self.listenerError = nil
+        }
     }
     
     /// Usuwa wszystkie wpisy planu posiłków użytkownika.

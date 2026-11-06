@@ -7,6 +7,7 @@
 
 import SwiftUI
 import FirebaseAuth
+import FirebaseFirestore
 
 private enum MealPlannerSheetRoute: Identifiable {
     case add(id: UUID, date: Date, mealType: String?)
@@ -33,6 +34,8 @@ struct MealPlannerView: View {
     
     @State private var calendarSelection = MealPlannerCalendarSelection(selectedDate: Date().startOfDay)
     @State private var activeSheet: MealPlannerSheetRoute?
+    @State private var showMealPlanConfirmation = false
+    @State private var mealPlanConfirmation: LocalizedStringKey = "The meal was saved to your calendar."
 
     private var selectedDate: Date { calendarSelection.selectedDate }
     private var selectedViewMode: MealPlannerCalendarViewMode { calendarSelection.viewMode }
@@ -66,10 +69,6 @@ struct MealPlannerView: View {
                 }
             }
         )
-    }
-    
-    var availableRecipes: [Recipe] {
-        recipeManager.userRecipes
     }
     
     var entriesForDay: [MealPlanEntry] {
@@ -106,9 +105,25 @@ struct MealPlannerView: View {
 
                 GeometryReader { geometry in
                     VStack(spacing: 12) {
+                        if mealPlannerManager.listenerError != nil {
+                            HStack(spacing: 10) {
+                                Text("Some planned meals could not be loaded. Check your connection and retry.")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.glindaPink)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                Button("Retry") {
+                                    mealPlannerManager.startListeningForEntries()
+                                }
+                                .font(.caption.weight(.semibold))
+                                .accessibilityIdentifier("mealPlanner.retryLoad")
+                            }
+                            .padding(.horizontal)
+                        }
                         Picker("Calendar view", selection: selectedViewModeBinding) {
                             ForEach(MealPlannerCalendarViewMode.allCases) { mode in
-                                Text(LocalizedStringKey(mode.title)).tag(mode)
+                                Text(LocalizedStringKey(mode.title))
+                                    .tag(mode)
+                                    .accessibilityIdentifier("mealPlanner.mode.\(mode.rawValue)")
                             }
                         }
                         .pickerStyle(.segmented)
@@ -131,14 +146,24 @@ struct MealPlannerView: View {
                 case let .add(_, date, mealType):
                     AddMealSheet(
                         selectedDate: date,
-                        availableRecipes: availableRecipes,
-                        initialMealType: mealType
+                        initialMealType: mealType,
+                        onSaved: { savedDate, isEditing in
+                            calendarSelection.selectDate(savedDate, calendar: dateCalendar)
+                            mealPlanConfirmation = isEditing
+                                ? "Your meal plan changes were saved."
+                                : "The meal was saved to your calendar."
+                            showMealPlanConfirmation = true
+                        }
                     )
                 case let .edit(entry):
                     AddMealSheet(
                         selectedDate: entry.date,
-                        availableRecipes: availableRecipes,
-                        editingEntry: entry
+                        editingEntry: entry,
+                        onSaved: { savedDate, _ in
+                            calendarSelection.selectDate(savedDate, calendar: dateCalendar)
+                            mealPlanConfirmation = "Your meal plan changes were saved."
+                            showMealPlanConfirmation = true
+                        }
                     )
                 case .shoppingList:
                     ShoppingListView()
@@ -154,10 +179,10 @@ struct MealPlannerView: View {
                     }
                 }
             }
-            .task {
-                if recipeManager.userRecipes.isEmpty, let userId = authManager.user?.uid {
-                    try? await recipeManager.fetchUserRecipes(userId: userId)
-                }
+            .alert("Meal plan saved", isPresented: $showMealPlanConfirmation) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(mealPlanConfirmation)
             }
         }
     }
@@ -199,6 +224,7 @@ struct MealPlannerView: View {
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(Text("Previous period"))
+            .accessibilityIdentifier("mealPlanner.previousPeriod")
 
             VStack(spacing: 2) {
                 Text(periodTitle)
@@ -211,6 +237,7 @@ struct MealPlannerView: View {
                         calendarSelection.returnToToday(Date(), calendar: dateCalendar)
                     }
                 }
+                    .accessibilityIdentifier("mealPlanner.today")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Color.wickedGreen)
             }
@@ -223,6 +250,7 @@ struct MealPlannerView: View {
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(Text("Next period"))
+            .accessibilityIdentifier("mealPlanner.nextPeriod")
         }
         .foregroundStyle(.white)
         .padding(.horizontal)
@@ -446,6 +474,7 @@ struct CalendarGrid: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text(date, style: .date))
+                        .accessibilityIdentifier(MealPlanningCalendar.accessibilityIdentifier(for: date, calendar: calendar))
                         .accessibilityAddTraits(date.isSameDay(as: selectedDate) ? .isSelected : [])
                     } else {
                         Color.clear.frame(minHeight: 44)
@@ -499,6 +528,7 @@ private struct DailyMealsSection: View {
                     .font(.title2.bold())
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("mealPlanner.selectedDate.\(MealPlanningCalendar.dateToken(for: selectedDate))")
                 Button {
                     onAddMeal(nil)
                 } label: {
@@ -538,6 +568,7 @@ private struct DailyMealsSection: View {
                         .buttonStyle(.borderless)
                         .foregroundStyle(Color.wickedGreen)
                         .accessibilityLabel(Text("Add planned meal"))
+                        .accessibilityIdentifier("mealPlanner.add.\(meal.id)")
                     }
 
                     if categoryEntries.isEmpty {
@@ -605,6 +636,7 @@ private struct WeeklyDayCard: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Add meal"))
+                .accessibilityIdentifier("\(MealPlanningCalendar.accessibilityIdentifier(for: date, calendar: calendar)).add")
             }
 
             if entries.isEmpty {
@@ -1060,11 +1092,12 @@ struct MealCard: View {
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.glindaPink)
                     .lineLimit(1)
-                Text(entry.recipeName)
+                Text(recipe?.name ?? entry.recipeName)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
+                    .accessibilityIdentifier(MealPlanningCalendar.entryAccessibilityIdentifier(for: entry))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1110,16 +1143,24 @@ private enum MealRecipeFilter: String, CaseIterable, Identifiable {
     }
 }
 
+private enum MealRecipeLoadState: Equatable {
+    case loading
+    case loaded
+    case failed
+}
+
 struct AddMealSheet: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.locale) private var locale
     @Environment(MealPlannerManager.self) private var mealPlannerManager
+    @Environment(RecipeManager.self) private var recipeManager
     @Environment(AuthManager.self) private var authManager
     @AppStorage("defaultMealType") private var defaultMealType: String = "breakfast"
     
-    let availableRecipes: [Recipe]
     let initialMealType: String?
     let editingEntry: MealPlanEntry?
+    private let initialRecipeID: String?
+    let onSaved: (Date, Bool) -> Void
     
     @State private var selectedRecipe: Recipe?
     @State private var plannedDate: Date
@@ -1130,24 +1171,29 @@ struct AddMealSheet: View {
     @State private var isSaving = false
     @State private var showingDuplicateConfirmation = false
     @State private var plannedServings: Int
+    @State private var recipeLoadState: MealRecipeLoadState = .loading
+    @State private var pendingAssignmentID = UUID().uuidString
 
     init(
         selectedDate: Date,
-        availableRecipes: [Recipe],
         initialMealType: String? = nil,
         editingEntry: MealPlanEntry? = nil,
-        initialRecipe: Recipe? = nil
+        initialRecipe: Recipe? = nil,
+        onSaved: @escaping (Date, Bool) -> Void = { _, _ in }
     ) {
-        self.availableRecipes = availableRecipes
         self.initialMealType = initialMealType
         self.editingEntry = editingEntry
+        self.initialRecipeID = initialRecipe?.id
+        self.onSaved = onSaved
         _plannedDate = State(initialValue: editingEntry?.date ?? selectedDate)
         _selectedMealType = State(initialValue: editingEntry?.mealType ?? initialMealType ?? "breakfast")
-        _plannedServings = State(initialValue: editingEntry?.plannedServings ?? 1)
-        _selectedRecipe = State(initialValue: initialRecipe ?? editingEntry.flatMap { entry in
-            availableRecipes.first(where: { $0.id == entry.recipeId })
-        })
+        _plannedServings = State(
+            initialValue: min(max(editingEntry?.plannedServings ?? initialRecipe?.servings ?? 1, 1), 20)
+        )
+        _selectedRecipe = State(initialValue: nil)
     }
+
+    private var availableRecipes: [Recipe] { recipeManager.userRecipes }
 
     private var trimmedSearchText: String {
         recipeSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1244,14 +1290,18 @@ struct AddMealSheet: View {
                             DatePicker("Date", selection: $plannedDate, displayedComponents: .date)
                                 .datePickerStyle(.compact)
                                 .tint(.wickedGreen)
+                                .accessibilityIdentifier("mealPlanner.date")
                             
                             Picker("Meal type", selection: $selectedMealType) {
                                 ForEach(AppOptionCatalog.mealTypes) { meal in
-                                    Text(meal.title).tag(meal.id)
+                                    Text(meal.title)
+                                        .tag(meal.id)
+                                        .accessibilityIdentifier("mealPlanner.mealType.\(meal.id)")
                                 }
                             }
                             .pickerStyle(.segmented)
                             .tint(.wickedGreen)
+                            .accessibilityIdentifier("mealPlanner.mealType")
                         }
                         .padding()
                         .background(.ultraThinMaterial)
@@ -1262,23 +1312,27 @@ struct AddMealSheet: View {
                                 .font(.headline)
                                 .foregroundStyle(.white)
 
-                            MealRecipeSearchField(searchText: $recipeSearchText)
-
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 10) {
-                                    ForEach(MealRecipeFilter.allCases) { filter in
-                                        MealRecipeFilterChip(
-                                            title: filter.title,
-                                            systemImage: filter.systemImage,
-                                            isSelected: activeRecipeFilter == filter
-                                        ) {
-                                            activeRecipeFilter = filter
-                                        }
+                            if recipeLoadState == .loading {
+                                ProgressView("Loading your saved recipes…")
+                                    .tint(Color.wickedGreen)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 24)
+                            } else if recipeLoadState == .failed {
+                                VStack(spacing: 10) {
+                                    ContentUnavailableView(
+                                        "Recipes couldn't be loaded",
+                                        systemImage: "wifi.exclamationmark",
+                                        description: Text("Check your connection and try again.")
+                                    )
+                                    Button("Retry") {
+                                        Task { await loadRecipes() }
                                     }
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(.wickedGreen)
+                                    .accessibilityIdentifier("mealPlanner.retryRecipes")
                                 }
-                            }
-
-                            if availableRecipes.isEmpty {
+                                .frame(maxWidth: .infinity)
+                            } else if availableRecipes.isEmpty {
                                 ContentUnavailableView {
                                     Label("No recipes available", systemImage: "fork.knife.circle")
                                 } description: {
@@ -1287,6 +1341,22 @@ struct AddMealSheet: View {
                                 .frame(maxWidth: .infinity)
                                 .foregroundStyle(.gray)
                             } else {
+                                MealRecipeSearchField(searchText: $recipeSearchText)
+
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 10) {
+                                        ForEach(MealRecipeFilter.allCases) { filter in
+                                            MealRecipeFilterChip(
+                                                title: filter.title,
+                                                systemImage: filter.systemImage,
+                                                isSelected: activeRecipeFilter == filter
+                                            ) {
+                                                activeRecipeFilter = filter
+                                            }
+                                        }
+                                    }
+                                }
+
                                 if activeRecipeFilter == .all && trimmedSearchText.isEmpty {
                                     if !favoriteRecipes.isEmpty {
                                         MealRecipeQuickSection(
@@ -1406,6 +1476,7 @@ struct AddMealSheet: View {
                                         Text("Planned servings: **\(plannedServings)**")
                                             .foregroundStyle(.white)
                                     }
+                                    .accessibilityIdentifier("mealPlanner.servings")
                                     
                                     Text("This recipe makes \(selectedRecipe.servings) servings. Choose the number planned for this meal.")
                                         .font(.caption)
@@ -1443,13 +1514,24 @@ struct AddMealSheet: View {
                 
                 Spacer()
                 
-                Button(editingEntry == nil ? "Plan meal" : "Save changes") { saveMeal() }
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .buttonStyle(.borderedProminent)
-                    .tint(.wickedGreen)
-                    .disabled((selectedRecipe == nil && editingEntry == nil) || isSaving)
-                    .padding()
+                Button(action: saveMeal) {
+                    if isSaving {
+                        HStack {
+                            ProgressView().tint(.black)
+                            Text("Saving meal…")
+                        }
+                        .frame(maxWidth: .infinity)
+                    } else {
+                        Text(editingEntry == nil ? "Plan meal" : "Save changes")
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .font(.headline)
+                .buttonStyle(.borderedProminent)
+                .tint(.wickedGreen)
+                .disabled((selectedRecipe == nil && editingEntry == nil) || isSaving)
+                .accessibilityIdentifier("mealPlanner.save")
+                .padding()
             }
             .wickedReadableWidth(760)
         }
@@ -1457,6 +1539,9 @@ struct AddMealSheet: View {
             let candidate = editingEntry?.mealType ?? initialMealType ?? defaultMealType
             let normalized = AppOptionCatalog.canonicalValue(for: candidate.isEmpty ? defaultMealType : candidate, in: AppOptionCatalog.mealTypes)
             selectedMealType = AppOptionCatalog.contains(normalized, in: AppOptionCatalog.mealTypes) ? normalized : "breakfast"
+        }
+        .task(id: authManager.user?.uid) {
+            await loadRecipes()
         }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -1466,7 +1551,7 @@ struct AddMealSheet: View {
         }
         .alert(AppLocalization.key("This recipe is already planned for this meal"), isPresented: $showingDuplicateConfirmation) {
             Button(AppLocalization.key("Add another planned meal"), role: .destructive) {
-                Task { await persistMeal() }
+                submitMeal()
             }
             Button(AppLocalization.key("Cancel"), role: .cancel) { }
         } message: {
@@ -1475,6 +1560,7 @@ struct AddMealSheet: View {
     }
     
     private func saveMeal() {
+        guard !isSaving else { return }
         guard (selectedRecipe?.id != nil || editingEntry != nil), authManager.user?.uid != nil else {
             errorMessage = AppLocalization.key("Choose a saved recipe and make sure you are signed in.")
             return
@@ -1490,48 +1576,108 @@ struct AddMealSheet: View {
             return
         }
 
+        submitMeal()
+    }
+
+    private func submitMeal() {
+        guard !isSaving else { return }
+        isSaving = true
+        errorMessage = nil
         Task { await persistMeal() }
     }
 
     @MainActor
     private func persistMeal() async {
-        guard let userID = authManager.user?.uid,
-              let recipeID = selectedRecipe?.id ?? editingEntry?.recipeId,
-              let recipeName = selectedRecipe?.name ?? editingEntry?.recipeName else {
+        guard let userID = authManager.user?.uid else {
             errorMessage = AppLocalization.key("Choose a saved recipe and make sure you are signed in.")
             return
         }
-        isSaving = true
         defer { isSaving = false }
 
         do {
             if var entry = editingEntry {
                 entry.date = Calendar.current.startOfDay(for: plannedDate)
                 entry.mealType = selectedMealType
-                entry.recipeId = recipeID
-                entry.recipeName = recipeName
                 entry.plannedServings = plannedServings
+                if let selectedRecipe {
+                    guard let recipeID = selectedRecipe.id else {
+                        throw MealPlanMutationError.invalidEntry
+                    }
+                    entry.recipeId = recipeID
+                    entry.recipeName = selectedRecipe.name
+                }
                 try await mealPlannerManager.updateMealPlanEntry(entry: entry)
             } else {
-                let entry = MealPlanEntry(
-                    userId: userID,
+                guard let selectedRecipe else {
+                    throw MealPlanMutationError.recipeUnavailable
+                }
+                let entry = try MealPlannerManager.makeEntry(
+                    recipe: selectedRecipe,
+                    userID: userID,
                     date: plannedDate,
                     mealType: selectedMealType,
-                    recipeId: recipeID,
-                    recipeName: recipeName,
                     plannedServings: plannedServings
                 )
-                try await mealPlannerManager.addMealPlanEntry(entry: entry)
+                var retryableEntry = entry
+                retryableEntry.id = pendingAssignmentID
+                try await mealPlannerManager.addMealPlanEntry(entry: retryableEntry)
             }
+            onSaved(plannedDate, editingEntry != nil)
             dismiss()
+        } catch let error as MealPlanMutationError {
+            switch error {
+            case .unauthenticated, .ownershipMismatch:
+                errorMessage = AppLocalization.key("Your account changed. Sign in again before saving this meal.")
+            case .recipeUnavailable:
+                errorMessage = AppLocalization.key("This saved recipe is no longer available in your account. Choose another recipe and try again.")
+            case .assignmentIdentifierConflict:
+                errorMessage = AppLocalization.key("This meal assignment identifier is already in use. Reopen the planner and try again.")
+            default:
+                errorMessage = AppLocalization.key("The meal details are invalid. Check the date, meal category, and servings.")
+            }
+        } catch let error as NSError where error.code == FirestoreErrorCode.permissionDenied.rawValue {
+            errorMessage = AppLocalization.key("Firebase rejected this meal plan. Confirm that the recipe belongs to your account and try again.")
         } catch {
             errorMessage = AppLocalization.key("The meal plan could not be saved. Check your connection and try again.")
         }
     }
 
+    @MainActor
+    private func loadRecipes() async {
+        guard let userID = authManager.user?.uid else {
+            recipeLoadState = .failed
+            return
+        }
+        recipeLoadState = .loading
+        selectedRecipe = nil
+        do {
+            try await recipeManager.fetchUserRecipes(userId: userID)
+            guard authManager.user?.uid == userID else { return }
+            recipeLoadState = .loaded
+            if let editingEntry,
+               let recipe = recipeManager.userRecipes.first(where: { $0.id == editingEntry.recipeId }) {
+                selectedRecipe = recipe
+                plannedServings = min(max(editingEntry.plannedServings, 1), 20)
+            } else if let initialRecipeID,
+                      let recipe = recipeManager.userRecipes.first(where: {
+                          $0.id == initialRecipeID && $0.userId == userID
+                      }) {
+                selectedRecipe = recipe
+                plannedServings = min(max(recipe.servings, 1), 20)
+            }
+        } catch {
+            guard authManager.user?.uid == userID else { return }
+            recipeLoadState = .failed
+        }
+    }
+
     private func selectRecipe(_ recipe: Recipe) {
+        guard recipe.id != nil, recipe.userId == authManager.user?.uid else {
+            errorMessage = AppLocalization.key("This recipe is no longer available in your account. Reload your recipes and try again.")
+            return
+        }
         selectedRecipe = recipe
-        plannedServings = 1
+        plannedServings = min(max(recipe.servings, 1), 20)
         errorMessage = nil
     }
 
@@ -1632,6 +1778,7 @@ private struct MealRecipeSearchField: View {
                 autocapitalizationType: .sentences,
                 returnKeyType: .search
             )
+            .accessibilityIdentifier("mealPlanner.recipeSearch")
 
             if !searchText.isEmpty {
                 Button {
@@ -1760,6 +1907,7 @@ private struct MealRecipeQuickPickCard: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("mealPlanner.quickRecipe.\(recipe.id ?? "missing")")
     }
 }
 
@@ -1777,8 +1925,15 @@ private struct MealRecipeSelectionRow: View {
                         .fill(Color.white.opacity(0.08))
                         .frame(width: 44, height: 44)
 
-                    Image(systemName: recipe.isFavorite ? "star.fill" : "fork.knife")
-                        .foregroundStyle(recipe.isFavorite ? Color.glindaPink : Color.wickedGreen)
+                    if let imagePath = recipe.imageURL, !imagePath.isEmpty {
+                        AsyncImageView(urlString: imagePath)
+                            .scaledToFill()
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    } else {
+                        Image(systemName: recipe.isFavorite ? "star.fill" : "fork.knife")
+                            .foregroundStyle(recipe.isFavorite ? Color.glindaPink : Color.wickedGreen)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -1787,6 +1942,7 @@ private struct MealRecipeSelectionRow: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.white)
                             .lineLimit(2)
+                            .accessibilityIdentifier("mealPlanner.recipeName.\(recipe.id ?? "missing")")
 
                         if isRecommended {
                             Text("Recent")
@@ -1825,6 +1981,7 @@ private struct MealRecipeSelectionRow: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("mealPlanner.recipe.\(recipe.id ?? "missing")")
     }
 }
 

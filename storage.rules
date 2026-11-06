@@ -1,0 +1,36 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validJPEGUpload() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+    }
+
+    match /users/{uid}/profile.jpg {
+      allow read: if signedInAs(uid);
+      allow create, update: if signedInAs(uid) && validJPEGUpload();
+      allow delete: if signedInAs(uid);
+    }
+
+    match /user_recipes/{uid}/{fileName} {
+      allow read: if signedInAs(uid)
+        && fileName.matches('^[A-Za-z0-9_-]{1,160}\\.jpg$');
+      allow create, update: if signedInAs(uid)
+        && fileName.matches('^[A-Za-z0-9_-]{1,160}\\.jpg$')
+        && validJPEGUpload();
+      allow delete: if signedInAs(uid)
+        && fileName.matches('^[A-Za-z0-9_-]{1,160}\\.jpg$');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -223,9 +223,11 @@ struct HomeView: View {
         HStack {
             NavigationLink(destination: ProfileView()) {
                 HStack(spacing: 10) {
-                    AsyncImage(url: URL(string: profileManager.userProfile?.profileImageURL ?? "")) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
+                    Group {
+                        if let profileImagePath = profileManager.userProfile?.profileImageURL,
+                           !profileImagePath.isEmpty {
+                            AsyncImageView(urlString: profileImagePath)
+                                .scaledToFill()
                         } else {
                             Image(systemName: "person.crop.circle.fill")
                                 .resizable()
@@ -698,14 +700,12 @@ struct RecipeCard: View {
 
     private var cardFace: some View {
         ZStack(alignment: .bottomLeading) {
-            AsyncImage(url: URL(string: recipe.imageURL ?? "")) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFill()
-                } else if phase.error != nil {
-                    Color.darkBackground.opacity(0.5)
+            Group {
+                if let imagePath = recipe.imageURL, !imagePath.isEmpty {
+                    AsyncImageView(urlString: imagePath)
+                        .scaledToFill()
                 } else {
                     Color.darkBackground.opacity(0.3)
-                        .overlay(ProgressView())
                 }
             }
             .frame(width: 180, height: 250)
@@ -841,19 +841,17 @@ struct RecipeGridItem: View {
 
     private var cardFace: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AsyncImage(url: URL(string: recipe.imageURL ?? "")) { phase in
-                if let image = phase.image {
-                    image.resizable().scaledToFill()
-                } else if phase.error != nil {
+            Group {
+                if let imagePath = recipe.imageURL, !imagePath.isEmpty {
+                    AsyncImageView(urlString: imagePath)
+                        .scaledToFill()
+                } else {
                     Color.darkBackground.opacity(0.3)
                         .overlay {
                             Image(systemName: "photo.fill")
                                 .font(.largeTitle)
                                 .foregroundStyle(.gray)
                         }
-                } else {
-                    Color.darkBackground.opacity(0.3)
-                        .overlay(ProgressView())
                 }
             }
             .frame(height: 150)

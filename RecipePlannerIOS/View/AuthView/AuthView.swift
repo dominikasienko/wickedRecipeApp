@@ -12,6 +12,7 @@ struct AuthView: View {
     @State private var waterManager: WaterManager?
     @State private var mealPlanManager: MealPlannerManager?
     @State private var shoppingListManager = ShoppingListManager()
+    @State private var userSettingsSyncManager = UserSettingsSyncManager()
     @State private var loadedUserID: String?
     @State private var loadingUserID: String?
     @State private var showProfileReview = false
@@ -110,6 +111,7 @@ struct AuthView: View {
                     .environment(waterManager)
                     .environment(mealPlanManager)
                     .environment(shoppingListManager)
+                    .environment(userSettingsSyncManager)
                     .sheet(isPresented: $showProfileReview) {
                         ProfileEditView(profile: profile)
                             .environment(authManager)
@@ -150,8 +152,19 @@ struct AuthView: View {
         loadingUserID = userID
         shoppingListManager.load(forUserID: userID)
 
+        if let previousUserID = loadedUserID, previousUserID != userID {
+            waterManager?.clearLocalData()
+            mealPlanManager?.clearLocalData()
+            waterManager = nil
+            mealPlanManager = nil
+            profileManager.clearLocalData()
+            recipeManager.clearLocalData()
+            loadedUserID = nil
+        }
+
         Task {
             do {
+                await userSettingsSyncManager.load(forUserID: userID)
                 let newWaterManager = WaterManager(userId: userID)
                 let newMealPlanManager = MealPlannerManager(userId: userID)
                 try await profileManager.fetchUserProfile(userId: userID)
@@ -250,6 +263,7 @@ struct AuthView: View {
         profileManager.clearLocalData()
         recipeManager.clearLocalData()
         shoppingListManager.clearLocalData()
+        userSettingsSyncManager.stop()
     }
 }
 

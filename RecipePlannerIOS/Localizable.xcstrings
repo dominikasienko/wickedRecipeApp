@@ -18280,6 +18280,42 @@
         }
       }
     },
+    "Shopping list changes couldn't be synced. Your saved list is still available on this device." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Änderungen an der Einkaufsliste konnten nicht synchronisiert werden. Deine gespeicherte Liste ist auf diesem Gerät weiterhin verfügbar." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pudieron sincronizar los cambios de la lista de compras. La lista guardada sigue disponible en este dispositivo." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les modifications de la liste de courses n’ont pas pu être synchronisées. Votre liste enregistrée reste disponible sur cet appareil." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Non è stato possibile sincronizzare le modifiche alla lista della spesa. La lista salvata è ancora disponibile su questo dispositivo." } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Nie udało się zsynchronizować zmian na liście zakupów. Zapisana lista jest nadal dostępna na tym urządzeniu." } }
+      }
+    },
+    "Some preferences couldn't be synchronized." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Einige Einstellungen konnten nicht synchronisiert werden." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pudieron sincronizar algunas preferencias." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Certaines préférences n’ont pas pu être synchronisées." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Non è stato possibile sincronizzare alcune preferenze." } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Nie udało się zsynchronizować niektórych ustawień." } }
+      }
+    },
+    "Some planned meals could not be loaded. Check your connection and retry." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Einige geplante Mahlzeiten konnten nicht geladen werden. Prüfe die Verbindung und versuche es erneut." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pudieron cargar algunos platos planificados. Comprueba la conexión e inténtalo de nuevo." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Certains repas planifiés n’ont pas pu être chargés. Vérifiez la connexion et réessayez." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Non è stato possibile caricare alcuni pasti pianificati. Controlla la connessione e riprova." } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Nie udało się wczytać niektórych zaplanowanych posiłków. Sprawdź połączenie i spróbuj ponownie." } }
+      }
+    },
+    "This meal assignment identifier is already in use. Reopen the planner and try again." : {
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Diese Kennung für die Mahlzeitenplanung wird bereits verwendet. Öffne den Planer erneut und versuche es noch einmal." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Este identificador de planificación ya está en uso. Vuelve a abrir el planificador e inténtalo de nuevo." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Cet identifiant de repas planifié est déjà utilisé. Rouvrez le planificateur et réessayez." } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Questo identificativo del pasto pianificato è già in uso. Riapri il calendario e riprova." } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Ten identyfikator zaplanowanego posiłku jest już używany. Otwórz ponownie planer i spróbuj jeszcze raz." } }
+      }
+    },
     "The meal plan could not be saved. Check your connection and try again." : {
       "localizations" : {
         "pl" : {
@@ -21437,6 +21473,448 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Podsumowanie rozpocznie się po zapisaniu napoju. Dla dni bez wpisów nie są tworzone dane historyczne ani wartości celu."
+          }
+        }
+      }
+    },
+    "Some planned meals could not be loaded. Check your connection and reopen the calendar.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einige geplante Mahlzeiten konnten nicht geladen werden. Prüfe deine Verbindung und öffne den Kalender erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron cargar algunas comidas planificadas. Comprueba la conexión y vuelve a abrir el calendario."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certains repas planifiés n’ont pas pu être chargés. Vérifiez votre connexion et rouvrez le calendrier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non è stato possibile caricare alcuni pasti pianificati. Controlla la connessione e riapri il calendario."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać części zaplanowanych posiłków. Sprawdź połączenie i otwórz ponownie kalendarz."
+          }
+        }
+      }
+    },
+    "Loading your saved recipes…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine gespeicherten Rezepte werden geladen…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando tus recetas guardadas…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chargement de vos recettes enregistrées…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caricamento delle ricette salvate…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wczytywanie zapisanych przepisów…"
+          }
+        }
+      }
+    },
+    "Recipes couldn't be loaded": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rezepte konnten nicht geladen werden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron cargar las recetas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de charger les recettes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile caricare le ricette"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udało się wczytać przepisów"
+          }
+        }
+      }
+    },
+    "Check your connection and try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe deine Verbindung und versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba tu conexión e inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez votre connexion et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla la connessione e riprova."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź połączenie i spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "Retry": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut versuchen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintentar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réessayer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riprova"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponów próbę"
+          }
+        }
+      }
+    },
+    "This saved recipe is no longer available in your account. Choose another recipe and try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses gespeicherte Rezept ist in deinem Konto nicht mehr verfügbar. Wähle ein anderes Rezept und versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta receta guardada ya no está disponible en tu cuenta. Elige otra receta e inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette recette enregistrée n’est plus disponible dans votre compte. Choisissez-en une autre et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa ricetta salvata non è più disponibile nel tuo account. Scegline un’altra e riprova."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten zapisany przepis nie jest już dostępny na Twoim koncie. Wybierz inny przepis i spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "Your account changed. Sign in again before saving this meal.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Konto wurde gewechselt. Melde dich erneut an, bevor du diese Mahlzeit speicherst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu cuenta ha cambiado. Inicia sesión de nuevo antes de guardar esta comida."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Votre compte a changé. Reconnectez-vous avant d’enregistrer ce repas."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’account è cambiato. Accedi di nuovo prima di salvare questo pasto."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konto zostało zmienione. Zaloguj się ponownie przed zapisaniem posiłku."
+          }
+        }
+      }
+    },
+    "The meal details are invalid. Check the date, meal category, and servings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Angaben zur Mahlzeit sind ungültig. Prüfe Datum, Mahlzeitenkategorie und Portionen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los datos de la comida no son válidos. Comprueba la fecha, la categoría y las raciones."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les informations du repas sont invalides. Vérifiez la date, la catégorie et le nombre de portions."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I dettagli del pasto non sono validi. Controlla la data, la categoria e le porzioni."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dane posiłku są nieprawidłowe. Sprawdź datę, kategorię i liczbę porcji."
+          }
+        }
+      }
+    },
+    "Firebase rejected this meal plan. Confirm that the recipe belongs to your account and try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firebase hat diesen Essensplan abgelehnt. Prüfe, ob das Rezept zu deinem Konto gehört, und versuche es erneut."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firebase rechazó este plan de comidas. Comprueba que la receta pertenezca a tu cuenta e inténtalo de nuevo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firebase a refusé ce programme de repas. Vérifiez que la recette appartient à votre compte et réessayez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firebase ha rifiutato questo piano pasti. Verifica che la ricetta appartenga al tuo account e riprova."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firebase odrzucił ten plan posiłków. Sprawdź, czy przepis należy do Twojego konta, i spróbuj ponownie."
+          }
+        }
+      }
+    },
+    "The meal was saved to your calendar.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Mahlzeit wurde in deinem Kalender gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La comida se guardó en tu calendario."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le repas a été enregistré dans votre calendrier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il pasto è stato salvato nel calendario."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posiłek został zapisany w kalendarzu."
+          }
+        }
+      }
+    },
+    "Your meal plan changes were saved.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Änderungen am Essensplan wurden gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se guardaron los cambios del plan de comidas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les modifications de votre programme de repas ont été enregistrées."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le modifiche al piano pasti sono state salvate."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmiany w planie posiłków zostały zapisane."
+          }
+        }
+      }
+    },
+    "Meal plan saved": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Essensplan gespeichert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan de comidas guardado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Programme de repas enregistré"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piano pasti salvato"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan posiłków zapisany"
+          }
+        }
+      }
+    },
+    "Saving meal…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mahlzeit wird gespeichert…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardando la comida…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrement du repas…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvataggio del pasto…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisywanie posiłku…"
           }
         }
       }

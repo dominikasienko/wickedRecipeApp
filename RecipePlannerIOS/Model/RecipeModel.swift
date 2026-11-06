@@ -61,8 +61,10 @@ struct Recipe: Codable, Identifiable, Hashable, Equatable, Sendable {
     var nutrition: RecipeNutrition?
     var dateAdded: Date
     var isFavorite: Bool = false
+    var createdAt: Date?
+    var updatedAt: Date?
     
-    init(id: String? = nil, userId: String, name: String, category: String, preparationTimeMinutes: Int, servings: Int, ingredients: [Ingredient], instructions: [String], sections: [RecipeSection]? = nil, notes: String? = nil, imageURL: String? = nil, nutrition: RecipeNutrition? = nil, dateAdded: Date = Date(), isFavorite: Bool = false) {
+    init(id: String? = nil, userId: String, name: String, category: String, preparationTimeMinutes: Int, servings: Int, ingredients: [Ingredient], instructions: [String], sections: [RecipeSection]? = nil, notes: String? = nil, imageURL: String? = nil, nutrition: RecipeNutrition? = nil, dateAdded: Date = Date(), isFavorite: Bool = false, createdAt: Date? = nil, updatedAt: Date? = nil) {
         self.id = id
         self.userId = userId
         self.name = name
@@ -77,6 +79,8 @@ struct Recipe: Codable, Identifiable, Hashable, Equatable, Sendable {
         self.nutrition = nutrition
         self.dateAdded = dateAdded
         self.isFavorite = isFavorite
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
     }
     
     // MARK: - Equatable / Hashable
@@ -102,6 +106,8 @@ struct Recipe: Codable, Identifiable, Hashable, Equatable, Sendable {
         case nutrition
         case dateAdded
         case isFavorite
+        case createdAt
+        case updatedAt
     }
 }
 

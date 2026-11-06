@@ -8,6 +8,7 @@
 import Foundation
 import FirebaseAuth
 import FirebaseFirestore
+import FirebaseFunctions
 import Observation
 
 enum AccountDeletionError: Error {
@@ -109,29 +110,12 @@ class AuthManager {
             throw AccountDeletionError.reauthenticationFailed
         }
 
-        let userId = currentUser.uid
         do {
-            try await recipeManager.deleteAllUserRecipes(userId: userId, storageManager: storageManager)
-            try await waterManager.deleteAllWaterRecords()
-            try await mealPlannerManager.deleteAllMealPlanEntries()
-            try await storageManager.deleteProfileImage(userId: userId)
-            try await profileManager.deleteUserProfile(userId: userId)
+            let deletion = Functions.functions(region: "europe-west1")
+                .httpsCallable("deleteMyAccount")
+            _ = try await deletion.call()
         } catch {
             throw AccountDeletionError.dataCleanupFailed
-        }
-
-        do {
-            try await currentUser.delete()
-        } catch {
-            await clearLocalAccountData(
-                profileManager: profileManager,
-                recipeManager: recipeManager,
-                waterManager: waterManager,
-                mealPlannerManager: mealPlannerManager,
-                shoppingListManager: shoppingListManager,
-                notificationManager: notificationManager
-            )
-            throw AccountDeletionError.authenticationDeletionFailed
         }
 
         await clearLocalAccountData(
@@ -162,7 +146,7 @@ class AuthManager {
             mealPlannerManager.clearLocalData()
             recipeManager.clearLocalData()
             profileManager.clearLocalData()
-            shoppingListManager.clearAll()
+            shoppingListManager.clearLocalData()
             AppPreferenceStore.resetAfterAccountDeletion()
             if let bundleIdentifier = Bundle.main.bundleIdentifier {
                 UserDefaults.standard.removePersistentDomain(forName: bundleIdentifier)

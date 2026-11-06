@@ -19,6 +19,8 @@
 		8D363C742EC8E20300E807D4 /* FirebaseStorageCombine-Community in Frameworks */ = {isa = PBXBuildFile; productRef = 8D363C732EC8E20300E807D4 /* FirebaseStorageCombine-Community */; };
 		8DCCF0FA2ECB7823002EA456 /* SDWebImageSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 8DCCF0F92ECB7823002EA456 /* SDWebImageSwiftUI */; };
 		8DDCB9FF2F4A272F00587C97 /* OpenFoodFactsSDK in Frameworks */ = {isa = PBXBuildFile; productRef = 8DDCB9FE2F4A272F00587C97 /* OpenFoodFactsSDK */; };
+		A11B2C3D4E5F678901234567 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = A11B2C3D4E5F678901234568 /* FirebaseFunctions */; };
+		B22A2C3D4E5F678901234567 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = B22A2C3D4E5F678901234568 /* FirebaseAppCheck */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -93,6 +95,8 @@
 				8DCCF0FA2ECB7823002EA456 /* SDWebImageSwiftUI in Frameworks */,
 				8D0DAE312EC844EF00F290E2 /* FirebaseAuth in Frameworks */,
 				8D0DAE372EC844EF00F290E2 /* FirebaseFirestore in Frameworks */,
+				A11B2C3D4E5F678901234567 /* FirebaseFunctions in Frameworks */,
+				B22A2C3D4E5F678901234567 /* FirebaseAppCheck in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -162,6 +166,8 @@
 				8D0DAE342EC844EF00F290E2 /* FirebaseDatabase */,
 				8D0DAE362EC844EF00F290E2 /* FirebaseFirestore */,
 				8D0DAE382EC844EF00F290E2 /* FirebaseStorage */,
+				A11B2C3D4E5F678901234568 /* FirebaseFunctions */,
+				B22A2C3D4E5F678901234568 /* FirebaseAppCheck */,
 				8D363C712EC8E20300E807D4 /* FirebaseFirestoreCombine-Community */,
 				8D363C732EC8E20300E807D4 /* FirebaseStorageCombine-Community */,
 				8DCCF0F92ECB7823002EA456 /* SDWebImageSwiftUI */,
@@ -750,6 +756,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 8DDCB9FD2F4A272F00587C97 /* XCRemoteSwiftPackageReference "openfoodfacts-swift" */;
 			productName = OpenFoodFactsSDK;
+		};
+		A11B2C3D4E5F678901234568 /* FirebaseFunctions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFunctions;
+		};
+		B22A2C3D4E5F678901234568 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

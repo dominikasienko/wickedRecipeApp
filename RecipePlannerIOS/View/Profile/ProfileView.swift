@@ -21,24 +21,9 @@ struct ProfileView: View {
     @ViewBuilder
     private func ProfileImage(url: String?) -> some View {
         Group {
-            if let urlString = url, let url = URL(string: urlString) {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    case .failure:
-                        Image(systemName: "person.crop.circle.badge.exclam")
-                            .resizable()
-                            .scaledToFit()
-                            .foregroundStyle(.gray.opacity(0.8))
-                    case .empty:
-                        ProgressView()
-                    @unknown default:
-                        EmptyView()
-                    }
-                }
+            if let path = url, !path.isEmpty {
+                AsyncImageView(urlString: path)
+                    .scaledToFill()
             } else {
                 Image(systemName: "person.circle.fill")
                     .resizable()

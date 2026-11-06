@@ -209,12 +209,14 @@ final class RecipePlannerIOSTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.set("pl", forKey: "appLanguagePreference")
         defaults.set("pounds", forKey: "weightUnitPreference")
+        defaults.set(["weekStartDay": 1], forKey: "UserPreferences.test-user")
         defaults.set("keep", forKey: "unrelatedTestValue")
 
         AppPreferenceStore.resetAfterAccountDeletion(defaults: defaults)
 
         XCTAssertNil(defaults.object(forKey: "appLanguagePreference"))
         XCTAssertNil(defaults.object(forKey: "weightUnitPreference"))
+        XCTAssertNil(defaults.object(forKey: "UserPreferences.test-user"))
         XCTAssertEqual(defaults.string(forKey: "unrelatedTestValue"), "keep")
         defaults.removePersistentDomain(forName: suiteName)
     }
@@ -975,6 +977,79 @@ final class RecipePlannerIOSTests: XCTestCase {
         XCTAssertThrowsError(try MealPlannerManager.validate(entry: first, authenticatedUserID: "another-user"))
         first.plannedServings = 0
         XCTAssertThrowsError(try MealPlannerManager.validate(entry: first, authenticatedUserID: "test-user"))
+    }
+
+    func testMealAssignmentDraftKeepsRecipeDateCategoryAndServingsIndependent() throws {
+        let timezone = try XCTUnwrap(TimeZone(identifier: "Europe/Warsaw"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timezone
+        let selectedDate = try fixedLocalTime(
+            on: fixedDate(2026, 11, 12, calendar: calendar),
+            hour: 18,
+            minute: 45,
+            calendar: calendar
+        )
+        let recipe = makeMealRecipe(id: "saved-recipe-42", name: "Apple soup", servings: 6, ingredients: [])
+
+        let entry = try MealPlannerManager.makeEntry(
+            recipe: recipe,
+            userID: "test-user",
+            date: selectedDate,
+            mealType: "dinner",
+            plannedServings: 3,
+            calendar: calendar
+        )
+
+        XCTAssertNil(entry.id, "The Firestore document receives its own unique ID when saved.")
+        XCTAssertEqual(entry.userId, "test-user")
+        XCTAssertEqual(entry.recipeId, "saved-recipe-42")
+        XCTAssertEqual(entry.recipeName, "Apple soup")
+        XCTAssertEqual(entry.mealType, "dinner")
+        XCTAssertEqual(entry.plannedServings, 3)
+        XCTAssertEqual(entry.date, calendar.startOfDay(for: selectedDate))
+        XCTAssertEqual(recipe.servings, 6, "Planning servings must not mutate the saved recipe.")
+
+        XCTAssertThrowsError(try MealPlannerManager.makeEntry(
+            recipe: recipe,
+            userID: "another-user",
+            date: selectedDate,
+            mealType: "dinner",
+            plannedServings: 3,
+            calendar: calendar
+        ))
+        XCTAssertThrowsError(try MealPlannerManager.makeEntry(
+            recipe: recipe,
+            userID: "test-user",
+            date: selectedDate,
+            mealType: "dinner",
+            plannedServings: 0,
+            calendar: calendar
+        ))
+        XCTAssertThrowsError(try MealPlannerManager.makeEntry(
+            recipe: recipe,
+            userID: "test-user",
+            date: selectedDate,
+            mealType: "brunch",
+            plannedServings: 3,
+            calendar: calendar
+        ))
+    }
+
+    func testCalendarDateAccessibilityIdentifierUsesSelectedLocalDay() throws {
+        let timezone = try XCTUnwrap(TimeZone(identifier: "Europe/Warsaw"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timezone
+        let selectedDate = try fixedLocalTime(
+            on: fixedDate(2026, 11, 12, calendar: calendar),
+            hour: 23,
+            minute: 55,
+            calendar: calendar
+        )
+
+        XCTAssertEqual(
+            MealPlanningCalendar.accessibilityIdentifier(for: selectedDate, calendar: calendar),
+            "mealPlanner.day.2026-11-12"
+        )
     }
 
     // MARK: - Shopping List Ingredient Aggregation Tests

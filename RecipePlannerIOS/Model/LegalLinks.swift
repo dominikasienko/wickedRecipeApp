@@ -49,13 +49,19 @@ enum AppPreferenceStore {
         "appLanguagePreference",
         "syncLastRefreshEpoch",
         "ShoppingListItems",
-        "ShoppingListDates"
+        "ShoppingListDates",
+        "UserPreferencesCloudMigrationComplete"
     ]
 
     static func resetAfterAccountDeletion(defaults: UserDefaults = .standard) {
         accountPreferenceKeys.forEach(defaults.removeObject(forKey:))
         defaults.dictionaryRepresentation().keys
-            .filter { $0.hasPrefix("ShoppingListItems.") || $0.hasPrefix("ShoppingListDates.") }
+            .filter {
+                $0.hasPrefix("ShoppingListItems.")
+                    || $0.hasPrefix("ShoppingListDates.")
+                    || $0.hasPrefix("UserPreferences.")
+                    || $0.hasPrefix("UserPreferencesPending.")
+            }
             .forEach(defaults.removeObject(forKey:))
     }
 }

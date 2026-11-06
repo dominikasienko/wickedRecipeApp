@@ -10,52 +10,11 @@ import Observation
 import FirebaseAuth
 import FirebaseFirestore
 
-private enum ProfileWriteError: Error {
-    case timedOut
-}
-
-private final class ProfileWriteContinuation: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Void, Error>?
-
-    init(_ continuation: CheckedContinuation<Void, Error>) {
-        self.continuation = continuation
-    }
-
-    func complete(_ result: Result<Void, Error>) {
-        lock.lock()
-        let continuation = self.continuation
-        self.continuation = nil
-        lock.unlock()
-        continuation?.resume(with: result)
-    }
-}
-
-private func profileWriteTimeout(for result: ProfileWriteContinuation) -> Task<Void, Never> {
-    Task {
-        do {
-            try await Task.sleep(for: .seconds(30))
-        } catch is CancellationError {
-            return
-        } catch {
-            result.complete(.failure(error))
-            return
-        }
-
-        result.complete(.failure(ProfileWriteError.timedOut))
-    }
-}
-
 @Observable
 class ProfileManager {
     private func db() -> Firestore {
         return Firestore.firestore()
     }
-    
-    /// Prywatna funkcja, która bezpiecznie zwraca instancję Firestore.
-        private func getFirestoreInstance() -> Firestore {
-            return Firestore.firestore()
-        }
     
     var userProfile: UserProfile?
     private(set) var didCreateDefaultProfile = false
@@ -81,20 +40,14 @@ class ProfileManager {
     
     /// Zapisuje dane profilowe użytkownika do Firestore.
     func saveUserProfile(profile: UserProfile, uid: String, removingProfileImage: Bool = false) async throws {
-        let collectionRef = db().collection("users")
+        guard Auth.auth().currentUser?.uid == uid, profile.userId == uid else {
+            throw NSError(domain: "ProfileError", code: 403)
+        }
         let normalizedProfile = profile.canonicalizedForStorage()
-        let document = collectionRef.document(uid)
+        let document = db().collection("users").document(uid)
         
         do {
-            if removingProfileImage {
-                guard Auth.auth().currentUser?.uid == uid,
-                      normalizedProfile.profileImageURL == nil else {
-                    throw NSError(domain: "ProfileError", code: 403)
-                }
-                try await writeProfileRemovingImage(normalizedProfile, to: document)
-            } else {
-                try await writeProfile(normalizedProfile, to: document)
-            }
+            try await writeProfile(normalizedProfile, to: document, removingProfileImage: removingProfileImage)
             await MainActor.run {
                 self.userProfile = normalizedProfile
                 self.didCreateDefaultProfile = false
@@ -115,6 +68,9 @@ class ProfileManager {
     
     /// Pobiera profil użytkownika z Firestore. Jeśli profil nie istnieje, tworzy domyślny.
     func fetchUserProfile(userId: String) async throws {
+        guard Auth.auth().currentUser?.uid == userId else {
+            throw NSError(domain: "ProfileError", code: 403)
+        }
         await MainActor.run { self.didCreateDefaultProfile = false }
         let docRef = db().collection("users").document(userId)
         let document = try await docRef.getDocument()
@@ -137,7 +93,7 @@ class ProfileManager {
         } else {
             let defaultProfile = createDefaultProfile(userId: userId)
             do {
-                try await writeProfile(defaultProfile, to: docRef)
+                try await writeProfile(defaultProfile, to: docRef, removingProfileImage: false)
             } catch {
                 print("ProfileManager: Default profile creation failed.")
                 throw error
@@ -155,65 +111,39 @@ class ProfileManager {
         }
     }
     
-        /// Usuwa dokument profilu użytkownika z kolekcji 'users'.
-        func deleteUserProfile(userId: String) async throws {
-            guard Auth.auth().currentUser?.uid == userId else {
-                throw NSError(domain: "ProfileError", code: 403)
-            }
-
-            let db = getFirestoreInstance()
-            let docRef = db.collection("users").document(userId)
-            
-            do {
-                try await docRef.delete()
-            } catch {
-                print("ProfileManager: Profile removal failed.")
-                throw error
-            }
-        }
-
     func clearLocalData() {
         userProfile = nil
         didCreateDefaultProfile = false
     }
 
-    private func writeProfile(_ profile: UserProfile, to document: DocumentReference) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            let result = ProfileWriteContinuation(continuation)
-            let timeout = profileWriteTimeout(for: result)
-
-            do {
-                try document.setData(from: profile) { error in
-                    timeout.cancel()
-                    if let error {
-                        result.complete(.failure(error))
-                    } else {
-                        result.complete(.success(()))
-                    }
-                }
-            } catch {
-                timeout.cancel()
-                result.complete(.failure(error))
-            }
-        }
-    }
-
-    private func writeProfileRemovingImage(_ profile: UserProfile, to document: DocumentReference) async throws {
+    private func writeProfile(
+        _ profile: UserProfile,
+        to document: DocumentReference,
+        removingProfileImage: Bool
+    ) async throws {
         var fields = try Firestore.Encoder().encode(profile)
-        fields["profileImageURL"] = FieldValue.delete()
+        fields["uid"] = profile.userId
+        fields["updatedAt"] = FieldValue.serverTimestamp()
 
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            let result = ProfileWriteContinuation(continuation)
-            let timeout = profileWriteTimeout(for: result)
-
-            document.updateData(fields) { error in
-                timeout.cancel()
-                if let error {
-                    result.complete(.failure(error))
-                } else {
-                    result.complete(.success(()))
-                }
+        let snapshot = try await document.getDocument()
+        if snapshot.exists {
+            fields.removeValue(forKey: "createdAt")
+            if snapshot.data()?["createdAt"] == nil {
+                fields["createdAt"] = FieldValue.serverTimestamp()
             }
+            if profile.referenceWeightKg == nil { fields["referenceWeightKg"] = FieldValue.delete() }
+            if profile.weightGoal == nil { fields["weightGoal"] = FieldValue.delete() }
+            if profile.profileImageURL == nil || removingProfileImage {
+                fields["profileImageURL"] = FieldValue.delete()
+            }
+            if profile.canUseGeneralEstimates == nil { fields["canUseGeneralEstimates"] = FieldValue.delete() }
+            if profile.ageEligibilityConfirmedAt == nil { fields["ageEligibilityConfirmedAt"] = FieldValue.delete() }
+            if profile.healthDataConsentAt == nil { fields["healthDataConsentAt"] = FieldValue.delete() }
+            if profile.privacyPolicyVersion == nil { fields["privacyPolicyVersion"] = FieldValue.delete() }
+            try await document.updateData(fields)
+        } else {
+            fields["createdAt"] = FieldValue.serverTimestamp()
+            try await document.setData(fields)
         }
     }
 }

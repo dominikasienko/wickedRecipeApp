@@ -55,7 +55,6 @@ struct RecipeDetailView: View {
         .sheet(isPresented: $isShowingPlanSheet) {
             AddMealSheet(
                 selectedDate: Calendar.current.startOfDay(for: Date()),
-                availableRecipes: recipeManager.userRecipes,
                 initialRecipe: currentRecipe
             )
         }

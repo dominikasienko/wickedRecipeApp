@@ -14,8 +14,187 @@ final class RecipePlannerIOSUITests: XCTestCase {
     override func setUpWithError() throws {
         // Zatrzymuje testy w momencie wystąpienia pierwszego błędu
         continueAfterFailure = false
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         // Uruchamia aplikację przed każdym testem
         app.launch()
+    }
+
+    @MainActor
+    func testDailyMealAssignmentUsesSavedRecipeAndSurvivesCalendarNavigationAndRelaunch() throws {
+        openMealPlanner()
+        selectCalendarMode("day")
+        app.buttons["mealPlanner.nextPeriod"].tap()
+        tapWhenHittable(app.buttons["mealPlanner.add.lunch"])
+        let selectedDateIdentifier = selectedDailyDateIdentifier()
+
+        let recipeName = try assignFirstSavedRecipe(mealType: "lunch")
+        assertPlannedEntryAppears(on: selectedDateIdentifier, mealType: "lunch", recipeName: recipeName)
+
+        selectCalendarMode("week")
+        assertPlannedEntryAppears(on: selectedDateIdentifier, mealType: "lunch", recipeName: recipeName)
+        selectCalendarMode("month")
+        assertPlannedEntryAppears(on: selectedDateIdentifier, mealType: "lunch", recipeName: recipeName)
+
+        app.terminate()
+        app.launch()
+        tapCustomTab(in: app, identifier: RecipePlannerUITestIdentifiers.calendarTab, name: "Calendar")
+        selectCalendarMode("day")
+        app.buttons["mealPlanner.nextPeriod"].tap()
+        assertPlannedEntryAppears(on: selectedDateIdentifier, mealType: "lunch", recipeName: recipeName, timeout: 20)
+    }
+
+    @MainActor
+    func testWeeklyMealAssignmentUsesTheChosenNonFirstDay() throws {
+        openMealPlanner()
+        selectCalendarMode("week")
+        app.buttons["mealPlanner.nextPeriod"].tap()
+
+        let weeklySlotPredicate = NSPredicate(
+            format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@",
+            "mealPlanner.day.",
+            ".add"
+        )
+        let weeklySlots = app.buttons.matching(weeklySlotPredicate)
+        for _ in 0..<5 where weeklySlots.count < 2 {
+            app.swipeUp()
+        }
+        XCTAssertGreaterThanOrEqual(weeklySlots.count, 2, "At least two dates in the displayed week should be available to select.")
+        let selectedSlot = weeklySlots.element(boundBy: 1)
+        let selectedDateIdentifier = String(selectedSlot.identifier.dropLast(".add".count))
+        tapWhenHittable(selectedSlot)
+
+        let recipeName = try assignFirstSavedRecipe(mealType: "dinner")
+        assertPlannedEntryAppears(on: selectedDateIdentifier, mealType: "dinner", recipeName: recipeName)
+        XCTAssertTrue(app.buttons["\(selectedDateIdentifier).add"].exists, "The selected date should remain in the displayed week after saving.")
+    }
+
+    @MainActor
+    func testMonthlyMealAssignmentUsesTheSelectedDate() throws {
+        openMealPlanner()
+        selectCalendarMode("month")
+        app.buttons["mealPlanner.nextPeriod"].tap()
+
+        let dayButtons = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "mealPlanner.day.")
+        )
+        XCTAssertGreaterThan(dayButtons.count, 6, "The monthly calendar should expose its selectable dates.")
+        let selectedDateCell = dayButtons.element(boundBy: 12)
+        let selectedDateIdentifier = selectedDateCell.identifier
+        tapWhenHittable(selectedDateCell)
+
+        let addDinner = app.buttons["mealPlanner.add.dinner"]
+        for _ in 0..<5 where !addDinner.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(addDinner.isHittable, "The selected date's meal category should be reachable in monthly details.")
+        addDinner.tap()
+
+        let recipeName = try assignFirstSavedRecipe(mealType: "dinner")
+        assertPlannedEntryAppears(on: selectedDateIdentifier, mealType: "dinner", recipeName: recipeName)
+        XCTAssertTrue(app.buttons[selectedDateIdentifier].exists, "The monthly calendar should retain the date used for the assignment.")
+    }
+
+    @MainActor
+    private func openMealPlanner() {
+        tapCustomTab(in: app, identifier: RecipePlannerUITestIdentifiers.calendarTab, name: "Calendar")
+        XCTAssertTrue(
+            app.descendants(matching: .any)
+                .matching(identifier: "mealPlanner.viewMode")
+                .firstMatch.waitForExistence(timeout: 10),
+            "The meal planner should be ready before selecting a calendar date."
+        )
+    }
+
+    @MainActor
+    private func selectCalendarMode(_ mode: String) {
+        let modeControl = app.descendants(matching: .any)
+            .matching(identifier: "mealPlanner.mode.\(mode)")
+            .firstMatch
+        XCTAssertTrue(modeControl.waitForExistence(timeout: 10), "The \(mode) calendar view should be selectable.")
+        modeControl.tap()
+    }
+
+    @MainActor
+    private func assignFirstSavedRecipe(mealType: String) throws -> String {
+        let mealTypeControl = app.descendants(matching: .any)
+            .matching(identifier: "mealPlanner.mealType.\(mealType)")
+            .firstMatch
+        XCTAssertTrue(mealTypeControl.waitForExistence(timeout: 10), "A meal category should be available in the assignment sheet.")
+        mealTypeControl.tap()
+
+        let recipeRows = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "mealPlanner.recipe.")
+        )
+        let retryButton = app.buttons["mealPlanner.retryRecipes"]
+        if retryButton.waitForExistence(timeout: 8) {
+            retryButton.tap()
+        }
+        XCTAssertTrue(
+            recipeRows.firstMatch.waitForExistence(timeout: 25),
+            "The recipe picker must load at least one real recipe saved by the authenticated test account."
+        )
+        let recipeRow = recipeRows.firstMatch
+        let recipeID = String(recipeRow.identifier.dropFirst("mealPlanner.recipe.".count))
+        let recipeNameElement = app.descendants(matching: .any)
+            .matching(identifier: "mealPlanner.recipeName.\(recipeID)")
+            .firstMatch
+        XCTAssertTrue(recipeNameElement.waitForExistence(timeout: 5), "The saved recipe's actual name should be exposed in the picker.")
+        let recipeName = recipeNameElement.label
+        XCTAssertFalse(recipeName.isEmpty, "The saved recipe row should expose its actual name.")
+        recipeRow.tap()
+
+        let servingsStepper = app.descendants(matching: .any)
+            .matching(identifier: "mealPlanner.servings")
+            .firstMatch
+        XCTAssertTrue(servingsStepper.waitForExistence(timeout: 5), "Planned servings should be editable independently of the saved recipe.")
+
+        let saveButton = app.buttons["mealPlanner.save"]
+        XCTAssertTrue(saveButton.isEnabled, "A selected saved recipe should enable the save action.")
+        saveButton.tap()
+
+        let duplicatePrompt = app.alerts.firstMatch
+        if duplicatePrompt.waitForExistence(timeout: 2), duplicatePrompt.buttons["Add another planned meal"].exists {
+            duplicatePrompt.buttons["Add another planned meal"].tap()
+        }
+        let savedAlert = app.alerts["Meal plan saved"]
+        XCTAssertTrue(savedAlert.waitForExistence(timeout: 25), "The app should confirm only after the planned meal is persisted.")
+        savedAlert.buttons["OK"].tap()
+        return recipeName
+    }
+
+    @MainActor
+    private func selectedDailyDateIdentifier() -> String {
+        let heading = app.staticTexts.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", "mealPlanner.selectedDate.")
+        ).firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 5), "The selected day should be identifiable before opening the recipe picker.")
+        return "mealPlanner.day." + heading.identifier.replacingOccurrences(of: "mealPlanner.selectedDate.", with: "")
+    }
+
+    @MainActor
+    private func assertPlannedEntryAppears(
+        on dateIdentifier: String,
+        mealType: String,
+        recipeName: String,
+        timeout: TimeInterval = 15
+    ) {
+        let dateToken = dateIdentifier.replacingOccurrences(of: "mealPlanner.day.", with: "")
+        let entryPrefix = "mealPlanner.entry.\(dateToken).\(mealType)."
+        let entry = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", entryPrefix)
+        ).firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: timeout), "The planned meal must be stored under the exact selected date and category.")
+        XCTAssertTrue(entry.label.contains(recipeName), "The planned row should display the name of the selected saved recipe.")
+    }
+
+    @MainActor
+    private func tapWhenHittable(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "The calendar control should exist before it is activated.")
+        for _ in 0..<6 where !element.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(element.isHittable, "The calendar control should be reachable by scrolling.")
+        element.tap()
     }
 
     /// Tests that the main custom navigation controls are visible and available.

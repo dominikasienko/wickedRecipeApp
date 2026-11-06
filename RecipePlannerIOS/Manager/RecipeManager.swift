@@ -45,6 +45,7 @@ class RecipeManager {
     private enum RecipeSaveError: LocalizedError {
         case unauthenticated
         case ownershipMismatch
+        case invalidRecipeDocument
 
         var errorDescription: String? {
             switch self {
@@ -52,6 +53,8 @@ class RecipeManager {
                 return "You must be signed in to save a recipe."
             case .ownershipMismatch:
                 return "You can only save recipes that belong to your account."
+            case .invalidRecipeDocument:
+                return "A saved recipe could not be read. Refresh your recipes and try again."
             }
         }
     }
@@ -92,9 +95,9 @@ class RecipeManager {
         var uploadedImageURL: String?
         if let newImage {
             let imagePath = "user_recipes/\(recipeToSave.userId)/\(documentReference.documentID).jpg"
-            let newURL = try await storageManager.uploadImage(image: newImage, path: imagePath)
-            uploadedImageURL = newURL
-            recipeToSave.imageURL = newURL
+            let newPath = try await storageManager.uploadImage(image: newImage, path: imagePath)
+            uploadedImageURL = newPath
+            recipeToSave.imageURL = newPath
         }
 
         do {
@@ -133,7 +136,10 @@ class RecipeManager {
     }
 
     private func createData(for recipe: Recipe) throws -> [String: Any] {
-        try Firestore.Encoder().encode(recipe)
+        var data = try Firestore.Encoder().encode(recipe)
+        data["createdAt"] = FieldValue.serverTimestamp()
+        data["updatedAt"] = FieldValue.serverTimestamp()
+        return data
     }
 
     private func updateData(for recipe: Recipe) throws -> [String: Any] {
@@ -142,6 +148,14 @@ class RecipeManager {
         // Existing security rules often protect these fields with an equality check.
         data.removeValue(forKey: "userId")
         data.removeValue(forKey: "dateAdded")
+        data["updatedAt"] = FieldValue.serverTimestamp()
+        if recipe.createdAt == nil {
+            // Legacy recipes did not store createdAt. Their immutable dateAdded is
+            // used once to seed the new metadata field during the next edit.
+            data["createdAt"] = Timestamp(date: recipe.dateAdded)
+        } else {
+            data.removeValue(forKey: "createdAt")
+        }
 
         // Explicit deletes allow users to clear optional content during an edit.
         if recipe.sections == nil {
@@ -164,17 +178,24 @@ class RecipeManager {
     
     /// Pobiera wszystkie przepisy dla danego użytkownika, sortując po dacie utworzenia.
     func fetchUserRecipes(userId: String) async throws {
+        guard Auth.auth().currentUser?.uid == userId else {
+            throw RecipeSaveError.ownershipMismatch
+        }
         let snapshot = try await db().collection("recipes")
             .whereField("userId", isEqualTo: userId)
             .order(by: "dateAdded", descending: true)
             .getDocuments()
-        
+        let recipes = try snapshot.documents.map { document -> Recipe in
+            var recipe = try document.data(as: Recipe.self)
+            guard recipe.userId == userId else { throw RecipeSaveError.invalidRecipeDocument }
+            recipe.id = document.documentID
+            return recipe
+        }
+        guard Auth.auth().currentUser?.uid == userId else {
+            throw RecipeSaveError.ownershipMismatch
+        }
         await MainActor.run {
-            self.userRecipes = snapshot.documents.compactMap { doc -> Recipe? in
-                var recipe = try? doc.data(as: Recipe.self)
-                recipe?.id = doc.documentID
-                return recipe
-            }
+            self.userRecipes = recipes
         }
     }
     
@@ -182,43 +203,51 @@ class RecipeManager {
     
     /// Przełącza status 'isFavorite' dla danego przepisu, zarówno lokalnie, jak i w Firestore.
     func toggleFavorite(recipeId: String) async throws {
-        // Lokalna zmiana stanu, aby UI zareagował natychmiast
-        await MainActor.run {
-            if let index = self.userRecipes.firstIndex(where: { $0.id == recipeId }) {
-                self.userRecipes[index].isFavorite.toggle()
-            }
+        guard let uid = Auth.auth().currentUser?.uid else {
+            throw RecipeSaveError.unauthenticated
         }
-        
-        guard let docRef = userRecipes.first(where: { $0.id == recipeId })?.id else {
+        guard let recipe = userRecipes.first(where: { $0.id == recipeId }), recipe.userId == uid else {
             throw NSError(domain: "RecipeError", code: 404, userInfo: [NSLocalizedDescriptionKey: "Recipe ID not found."])
         }
-        let newFavoriteState = userRecipes.first(where: { $0.id == recipeId })?.isFavorite ?? false
+        let newFavoriteState = !recipe.isFavorite
         
-        try await db().collection("recipes").document(docRef)
-            .updateData(["isFavorite": newFavoriteState])
+        try await db().collection("recipes").document(recipeId)
+            .updateData(["isFavorite": newFavoriteState, "updatedAt": FieldValue.serverTimestamp()])
+
+        await MainActor.run {
+            if let index = self.userRecipes.firstIndex(where: { $0.id == recipeId }) {
+                self.userRecipes[index].isFavorite = newFavoriteState
+            }
+        }
         
         print("RecipeManager: Toggled favorite status for recipe \(recipeId) to \(newFavoriteState)")
     }
 
     func updateRecipeNutrition(recipeId: String, nutrition: RecipeNutrition?) async throws {
+        guard let uid = Auth.auth().currentUser?.uid,
+              let recipe = userRecipes.first(where: { $0.id == recipeId }),
+              recipe.userId == uid else {
+            throw RecipeSaveError.ownershipMismatch
+        }
         let docRef = db().collection("recipes").document(recipeId)
+
+        if let nutrition {
+            let nutritionData = try Firestore.Encoder().encode(nutrition)
+            try await docRef.updateData([
+                "nutrition": nutritionData,
+                "updatedAt": FieldValue.serverTimestamp()
+            ])
+        } else {
+            try await docRef.updateData([
+                "nutrition": FieldValue.delete(),
+                "updatedAt": FieldValue.serverTimestamp()
+            ])
+        }
 
         await MainActor.run {
             if let index = self.userRecipes.firstIndex(where: { $0.id == recipeId }) {
                 self.userRecipes[index].nutrition = nutrition
             }
-        }
-
-        if let nutrition {
-            let nutritionData = try Firestore.Encoder().encode(nutrition)
-            do {
-                try await docRef.updateData(["nutrition": nutritionData])
-            } catch {
-                // Some documents can briefly fail updateData during creation races.
-                try await docRef.setData(["nutrition": nutritionData], merge: true)
-            }
-        } else {
-            try await docRef.updateData(["nutrition": FieldValue.delete()])
         }
     }
 

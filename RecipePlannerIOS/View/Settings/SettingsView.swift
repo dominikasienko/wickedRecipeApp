@@ -116,6 +116,7 @@ struct SettingsView: View {
     @Environment(WaterManager.self) private var waterManager
     @Environment(MealPlannerManager.self) private var mealPlannerManager
     @Environment(ShoppingListManager.self) private var shoppingListManager
+    @Environment(UserSettingsSyncManager.self) private var userSettingsSyncManager
     @Environment(NotificationManager.self) private var notificationManager
     @Environment(\.openURL) private var openURL
 
@@ -135,6 +136,8 @@ struct SettingsView: View {
     @State private var showingExportWarning = false
     
     @State private var isShowingExportSheet = false
+    @State private var isPreparingExport = false
+    @State private var auditHistoryManager = AuditHistoryManager()
     @State private var exportDocument = SettingsExportDocument(jsonData: Data())
     @State private var exportFilename = "RecipePlannerIOS-Export"
     @State private var exportErrorMessage: LocalizedStringKey?
@@ -696,6 +699,19 @@ struct SettingsView: View {
             }
             .listRowBackground(Color.black.opacity(0.2))
 
+            if userSettingsSyncManager.hasSyncError {
+                HStack(spacing: 10) {
+                    Label(AppLocalization.key("Some preferences couldn't be synchronized."), systemImage: "exclamationmark.icloud.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.glindaPink)
+                    Spacer()
+                    Button("Retry") { userSettingsSyncManager.retry() }
+                        .font(.caption.weight(.semibold))
+                        .accessibilityIdentifier("settings.retrySync")
+                }
+                .listRowBackground(Color.black.opacity(0.2))
+            }
+
             Button {
                 Task {
                     await refreshSyncData()
@@ -998,19 +1014,30 @@ struct SettingsView: View {
     }
 
     private func exportAppData() {
-        guard let document = buildExportDocument() else {
-            exportErrorMessage = AppLocalization.key( "Unable to prepare export data.")
-            return
-        }
+        guard !isPreparingExport, let userID = authManager.user?.uid else { return }
+        isPreparingExport = true
+        Task {
+            defer { isPreparingExport = false }
+            do {
+                let auditEvents = try await auditHistoryManager.fetchMyEvents(userID: userID)
+                guard authManager.user?.uid == userID,
+                      let document = buildExportDocument(auditEvents: auditEvents) else {
+                    exportErrorMessage = AppLocalization.key("Unable to prepare export data.")
+                    return
+                }
 
-        exportDocument = document
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd-HHmm"
-        exportFilename = "RecipePlannerIOS-Export-\(formatter.string(from: Date()))"
-        isShowingExportSheet = true
+                exportDocument = document
+                let formatter = DateFormatter()
+                formatter.dateFormat = "yyyy-MM-dd-HHmm"
+                exportFilename = "RecipePlannerIOS-Export-\(formatter.string(from: Date()))"
+                isShowingExportSheet = true
+            } catch {
+                exportErrorMessage = AppLocalization.key("Unable to prepare export data.")
+            }
+        }
     }
 
-    private func buildExportDocument() -> SettingsExportDocument? {
+    private func buildExportDocument(auditEvents: [UserAuditEvent]) -> SettingsExportDocument? {
         let settings = ExportSettingsSnapshot(
             weightUnit: weightUnitPreference.rawValue,
             heightUnit: heightUnitPreference.rawValue,
@@ -1044,6 +1071,7 @@ struct SettingsView: View {
             waterRecords: waterManager.allRecords,
             mealPlanEntries: mealPlannerManager.allMealPlanEntries,
             shoppingList: shoppingListManager.shoppingList,
+            auditEvents: auditEvents,
             settings: settings
         )
 
@@ -1200,6 +1228,7 @@ private struct ExportPayload: Codable {
     let waterRecords: [WaterRecord]
     let mealPlanEntries: [MealPlanEntry]
     let shoppingList: [ShoppingListItem]
+    let auditEvents: [UserAuditEvent]
     let settings: ExportSettingsSnapshot
 }
 
