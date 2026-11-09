@@ -274,6 +274,7 @@ final class RecipePlannerIOSUITests: XCTestCase {
         XCTAssertTrue(passwordField.exists, "The password field should remain in the login form.")
         XCTAssertTrue(loginButton.exists, "The login action should remain available.")
         XCTAssertFalse(app.keyboards.firstMatch.exists, "The keyboard should open only after the user focuses a field.")
+        assertLoginControlsFitHorizontally([emailField, passwordField, loginButton], in: app)
         attachScreenshot(named: "Login portrait")
 
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -281,6 +282,7 @@ final class RecipePlannerIOSUITests: XCTestCase {
         XCTAssertTrue(passwordField.exists, "The password field should survive rotation.")
         XCTAssertTrue(loginButton.exists, "The login action should survive rotation.")
         XCTAssertEqual(XCUIDevice.shared.orientation, .landscapeLeft)
+        assertLoginControlsFitHorizontally([emailField, passwordField, loginButton], in: app)
 
         let loginScrollView = app.scrollViews.firstMatch
         XCTAssertTrue(loginScrollView.exists, "The login content should remain scrollable in the shorter viewport.")
@@ -325,5 +327,23 @@ final class RecipePlannerIOSUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    @MainActor
+    private func assertLoginControlsFitHorizontally(_ controls: [XCUIElement], in app: XCUIApplication) {
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(window.width, 0, "The application window should have a measurable width.")
+        for control in controls {
+            XCTAssertGreaterThanOrEqual(
+                control.frame.minX,
+                window.minX,
+                "\(control.identifier) should not extend past the leading edge of the screen."
+            )
+            XCTAssertLessThanOrEqual(
+                control.frame.maxX,
+                window.maxX,
+                "\(control.identifier) should not extend past the trailing edge of the screen."
+            )
+        }
     }
 }

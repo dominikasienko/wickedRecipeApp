@@ -1235,8 +1235,6 @@ private struct ExportPayload: Codable {
 private struct ThirdPartyLicensesView: View {
     private let dependencies: [(name: String, url: String)] = [
         ("Firebase iOS SDK", "https://github.com/firebase/firebase-ios-sdk"),
-        ("SDWebImage", "https://github.com/SDWebImage/SDWebImage"),
-        ("SDWebImageSwiftUI", "https://github.com/SDWebImage/SDWebImageSwiftUI"),
         ("OpenFoodFacts Swift", "https://github.com/openfoodfacts/openfoodfacts-swift"),
         ("TOCropViewController", "https://github.com/TimOliver/TOCropViewController"),
         ("BarcodeView", "https://github.com/hrabkin/BarcodeView.git"),

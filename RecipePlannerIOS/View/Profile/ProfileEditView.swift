@@ -22,7 +22,6 @@ struct ProfileEditView: View {
     @State private var profileImageEditState: ProfileImageEditState = .unchanged
     @State private var savingError: LocalizedStringKey?
     @State private var dismissAfterAlert = false
-    @State private var isShowingDietSelect = false
     @State private var isSaving = false
 
     init(profile: UserProfile) {

@@ -23,7 +23,6 @@ class StorageManager {
     enum StorageError: Error {
         case invalidImageFormat
         case imageTooLarge
-        case missingAuthToken
         case missingUserId
         case ownershipMismatch
     }

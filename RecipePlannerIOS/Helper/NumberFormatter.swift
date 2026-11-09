@@ -7,16 +7,6 @@
 
 import Foundation
 
-extension NumberFormatter {
-    static let decimalFormatter: NumberFormatter = {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.minimumFractionDigits = 0
-        formatter.maximumFractionDigits = 2
-        return formatter
-    }()
-}
-
 enum ProfileMeasurementInput {
     /// Accepts either decimal separator and returns the app's canonical metric value.
     static func parse(_ input: String) -> Double? {

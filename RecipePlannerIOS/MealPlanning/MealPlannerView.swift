@@ -262,7 +262,9 @@ struct MealPlannerView: View {
             return selectedDate.formatted(.dateTime.weekday(.wide).month(.wide).day().year().locale(locale))
         case .week:
             guard let range = MealPlanningCalendar.dateRange(for: .week, containing: selectedDate, calendar: dateCalendar) else {
-                return selectedDate.formatted(date: .abbreviated, time: .omitted)
+                return selectedDate.formatted(
+                    Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)
+                )
             }
             let end = range.lastDay(calendar: dateCalendar)
             return "\(range.startDate.formatted(.dateTime.month(.abbreviated).day().locale(locale))) – \(end.formatted(.dateTime.month(.abbreviated).day().year().locale(locale)))"
@@ -373,39 +375,6 @@ struct MealPlannerView: View {
 }
 
 // MARK: - Komponenty Kalendarza
-
-struct MonthHeader: View {
-    @Binding var currentMonthDate: Date
-    
-    var body: some View {
-        HStack {
-            Button(action: { changeMonth(by: -1) }) {
-                Image(systemName: "chevron.left")
-                    .foregroundStyle(.white)
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel(Text("Previous month"))
-            Text(currentMonthDate, format: .dateTime.month(.wide).year())
-                .font(.title2).bold()
-                .frame(maxWidth: .infinity)
-                .foregroundStyle(.white)
-            
-            Button(action: { changeMonth(by: 1) }) {
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(.white)
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-            .accessibilityLabel(Text("Next month"))
-        }
-        .padding(.bottom, 10)
-    }
-    
-    private func changeMonth(by offset: Int) {
-        if let newDate = Calendar.current.date(byAdding: .month, value: offset, to: currentMonthDate) {
-            currentMonthDate = newDate.startOfMonth
-        }
-    }
-}
 
 struct CalendarGrid: View {
     @Environment(\.locale) private var locale

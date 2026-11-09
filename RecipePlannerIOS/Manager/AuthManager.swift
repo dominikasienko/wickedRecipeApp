@@ -19,6 +19,63 @@ enum AccountDeletionError: Error {
     case authenticationDeletionFailed
 }
 
+enum FirebaseOperationDiagnostics {
+    static func log(
+        _ error: Error,
+        service: String,
+        operation: String,
+        resourceTemplate: String
+    ) {
+        let failure = error as NSError
+        let authenticated = Auth.auth().currentUser != nil
+        print(
+            "Firebase diagnostic: service=\(service), operation=\(operation), "
+                + "resource=\(resourceTemplate), authenticated=\(authenticated), "
+                + "domain=\(failure.domain), code=\(failure.code)"
+        )
+    }
+}
+
+enum FirebaseAuthFailurePresentation {
+    static func messageKey(for error: Error) -> String {
+        let failure = error as NSError
+        guard failure.domain == AuthErrorDomain,
+              let code = AuthErrorCode(rawValue: failure.code) else {
+            return "The sign-in service returned an error. Please try again."
+        }
+
+        switch code {
+        case .invalidEmail:
+            return "Enter a valid email address."
+        case .invalidCredential, .wrongPassword, .userNotFound:
+            // Keep the message non-enumerating for accounts protected by email privacy.
+            return "The email or password is incorrect."
+        case .networkError:
+            return "We couldn't connect to the sign-in service. Check your connection and retry."
+        case .tooManyRequests:
+            return "Too many attempts. Please wait and try again."
+        case .userDisabled:
+            return "This account is disabled. Contact support."
+        case .operationNotAllowed:
+            return "This sign-in method is not enabled. Contact support."
+        case .invalidAPIKey, .appNotAuthorized, .customTokenMismatch, .invalidCustomToken:
+            return "The authentication service is not configured correctly. Contact support."
+        default:
+            return "The sign-in service returned an error. Please try again."
+        }
+    }
+
+    static func log(_ error: Error, operation: String) {
+        // Deliberately omit localizedDescription, credentials, account identifiers, and tokens.
+        FirebaseOperationDiagnostics.log(
+            error,
+            service: "Authentication",
+            operation: operation,
+            resourceTemplate: "Firebase Auth session"
+        )
+    }
+}
+
 @Observable
 class AuthManager {
     var isAuthenticated: Bool = false

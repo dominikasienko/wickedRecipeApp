@@ -177,6 +177,12 @@ struct AuthView: View {
                 loadedUserID = userID
                 loadingUserID = nil
             } catch {
+                FirebaseOperationDiagnostics.log(
+                    error,
+                    service: "Firestore",
+                    operation: "loadAuthenticatedAccount",
+                    resourceTemplate: "users/{uid}, recipes/{recipeID}"
+                )
                 loadingUserID = nil
                 flowError = AppLocalization.key("We couldn't load your account data. Please check your connection and try again.")
                 showFlowError = true

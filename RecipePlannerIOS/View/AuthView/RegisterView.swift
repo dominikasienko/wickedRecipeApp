@@ -508,7 +508,8 @@ struct RegisterView: View {
                 try await authManager.signInWithGoogle()
                 dismiss()
             } catch {
-                errorMessage = AppLocalization.key("An unknown error occurred.")
+                FirebaseAuthFailurePresentation.log(error, operation: "signIn.googleDuringRegistration")
+                errorMessage = LocalizedStringKey(FirebaseAuthFailurePresentation.messageKey(for: error))
             }
         }
     }

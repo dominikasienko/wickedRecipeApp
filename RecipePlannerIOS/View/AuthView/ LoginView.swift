@@ -38,6 +38,7 @@ struct LoginView: View {
                         card
                     }
                     .frame(maxWidth: 520)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 28)
                 }
@@ -147,7 +148,7 @@ struct LoginView: View {
 
             HStack(spacing: 12) {
                 Rectangle().fill(Color.white.opacity(0.2)).frame(height: 1)
-                Text(AppLocalization.key( "Continue with Google"))
+                Text(AppLocalization.key("Or"))
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.white.opacity(0.7))
                     .lineLimit(1)
@@ -234,7 +235,8 @@ struct LoginView: View {
                 }
                 try await authManager.signIn(email: email, password: password)
             } catch {
-                errorMessage = AppLocalization.key("An unknown error occurred.")
+                FirebaseAuthFailurePresentation.log(error, operation: "signIn.emailPassword")
+                errorMessage = LocalizedStringKey(FirebaseAuthFailurePresentation.messageKey(for: error))
             }
         }
     }
@@ -252,7 +254,8 @@ struct LoginView: View {
             do {
                 try await authManager.signInWithGoogle()
             } catch {
-                errorMessage = AppLocalization.key("An unknown error occurred.")
+                FirebaseAuthFailurePresentation.log(error, operation: "signIn.google")
+                errorMessage = LocalizedStringKey(FirebaseAuthFailurePresentation.messageKey(for: error))
             }
         }
     }

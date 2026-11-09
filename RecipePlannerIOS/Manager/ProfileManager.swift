@@ -61,7 +61,12 @@ class ProfileManager {
                 print("ProfileManager: Hydration target history could not be updated: \(error.localizedDescription)")
             }
         } catch {
-            print("ProfileManager: Profile save failed.")
+            FirebaseOperationDiagnostics.log(
+                error,
+                service: "Firestore",
+                operation: "saveProfile",
+                resourceTemplate: "users/{uid}"
+            )
             throw error
         }
     }
@@ -87,7 +92,12 @@ class ProfileManager {
                     print("ProfileManager: Today's hydration target could not be recorded: \(error.localizedDescription)")
                 }
             } catch {
-                print("ProfileManager: Profile data could not be read.")
+                FirebaseOperationDiagnostics.log(
+                    error,
+                    service: "Firestore",
+                    operation: "decodeProfile",
+                    resourceTemplate: "users/{uid}"
+                )
                 throw NSError(domain: "ProfileError", code: 1, userInfo: [NSLocalizedDescriptionKey: "Profile data mapping error. Verify that the UserProfile model matches the Firestore data."])
             }
         } else {

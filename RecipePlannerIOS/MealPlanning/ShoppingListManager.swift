@@ -206,13 +206,6 @@ class ShoppingListManager {
         }
     }
 
-    func setList(_ items: [ShoppingListItem], from startDate: Date? = nil, to endDate: Date? = nil) {
-        shoppingList = items
-        currentStartDate = startDate
-        currentEndDate = endDate
-        save()
-    }
-
     func addItem(_ item: ShoppingListItem) {
         guard !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !shoppingList.contains(where: { $0.id == item.id }) else { return }
@@ -353,23 +346,6 @@ class ShoppingListManager {
         guard let startDate, let endDate else { return false }
         return calendar.isDate(startDate, inSameDayAs: range.startDate)
             && calendar.isDate(endDate, inSameDayAs: range.lastDay(calendar: calendar))
-    }
-
-    static func normalizedIngredientKey(for rawName: String) -> String {
-        ShoppingListGenerator.normalizedIngredientIdentity(rawName)
-    }
-
-    static func cleanedIngredientName(_ rawName: String) -> String {
-        ShoppingListGenerator.cleanedName(rawName)
-    }
-
-    static func generateList(
-        from entries: [MealPlanEntry],
-        allRecipes: [Recipe],
-        within range: MealPlanningDateRange? = nil,
-        calendar: Calendar = .current
-    ) -> [ShoppingListItem] {
-        ShoppingListGenerator.generate(from: entries, recipes: allRecipes, within: range, calendar: calendar)
     }
 
     private static func itemsKey(for userID: String) -> String {

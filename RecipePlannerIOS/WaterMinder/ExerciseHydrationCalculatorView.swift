@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ExerciseHydrationCalculatorView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
 
     @State private var preExerciseWeight = ""
     @State private var postExerciseWeight = ""
@@ -111,13 +112,21 @@ struct ExerciseHydrationCalculatorView: View {
                 .font(.headline)
                 .foregroundStyle(Color.wickedGreen)
 
-            valueRow("Estimated sweat loss", value: "\(result.estimatedSweatLossLiters.formatted(.number.precision(.fractionLength(2)))) L")
-            valueRow("Estimated sweat rate", value: "\(result.estimatedSweatRateLitersPerHour.formatted(.number.precision(.fractionLength(2)))) L/h")
+            valueRow(
+                "Estimated sweat loss",
+                value: "\(result.estimatedSweatLossLiters.formatted(.number.precision(.fractionLength(2)).locale(locale))) L"
+            )
+            valueRow(
+                "Estimated sweat rate",
+                value: "\(result.estimatedSweatRateLitersPerHour.formatted(.number.precision(.fractionLength(2)).locale(locale))) L/h"
+            )
 
             if let range = result.recoveryFluidRangeMl {
+                let lower = Int((range.lowerBound / 50).rounded() * 50).formatted(.number.locale(locale))
+                let upper = Int((range.upperBound / 50).rounded() * 50).formatted(.number.locale(locale))
                 valueRow(
                     "Possible recovery range when appropriate (100–120% of body-mass loss)",
-                    value: "\(Int((range.lowerBound / 50).rounded() * 50))–\(Int((range.upperBound / 50).rounded() * 50)) ml"
+                    value: "\(lower)–\(upper) ml"
                 )
             } else {
                 Text(AppLocalization.key("No net body-mass loss was measured, so no replacement amount is shown."))

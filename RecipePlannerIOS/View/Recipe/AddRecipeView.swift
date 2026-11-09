@@ -221,8 +221,12 @@ struct AddRecipeView: View {
             print("Recipe saved successfully! ID: \(saved.id ?? "unknown")")
             dismiss()
         } catch {
-            let nsError = error as NSError
-            print("FATAL ERROR IN RECORDING THE RECIPE [\(nsError.domain):\(nsError.code)]: \(nsError.localizedDescription)")
+            FirebaseOperationDiagnostics.log(
+                error,
+                service: "Firebase",
+                operation: "saveRecipe",
+                resourceTemplate: "recipes/{recipeID}, user_recipes/{uid}/{fileName}"
+            )
             saveErrorMessage = AppLocalization.key("The recipe could not be saved. Check your connection or permissions.")
             showingSaveError = true
         }

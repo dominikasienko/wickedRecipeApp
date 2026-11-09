@@ -1,5 +1,5 @@
 {
-  "originHash" : "50faaaa78ac4ecbfd57e21a3bc1de54b453cc352e64c1daec3fbbf0cc32dd5d6",
+  "originHash" : "92d8dfccdfcab7fb7d9b7590ed35a4b4be37f809647d12246746330412791d83",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -133,24 +133,6 @@
       "state" : {
         "revision" : "540318ecedd63d883069ae7f1ed811a2df00b6ac",
         "version" : "2.4.0"
-      }
-    },
-    {
-      "identity" : "sdwebimage",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/SDWebImage/SDWebImage.git",
-      "state" : {
-        "revision" : "2053b120767c42a70bcba21095f34e4cfb54a75d",
-        "version" : "5.21.3"
-      }
-    },
-    {
-      "identity" : "sdwebimageswiftui",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/SDWebImage/SDWebImageSwiftUI",
-      "state" : {
-        "revision" : "0e331457ca9af2f0b08bcaa138a91ffb907b004f",
-        "version" : "3.1.4"
       }
     },
     {

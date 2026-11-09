@@ -6,9 +6,45 @@
 //
 
 import XCTest
+import FirebaseAuth
 @testable import RecipePlannerIOS
 
 final class RecipePlannerIOSTests: XCTestCase {
+
+    func testFirebaseAuthFailurePresentationSeparatesCredentialsFromServiceFailures() {
+        let wrongPassword = NSError(
+            domain: AuthErrorDomain,
+            code: AuthErrorCode.wrongPassword.rawValue
+        )
+        XCTAssertEqual(
+            FirebaseAuthFailurePresentation.messageKey(for: wrongPassword),
+            "The email or password is incorrect."
+        )
+
+        let networkFailure = NSError(
+            domain: AuthErrorDomain,
+            code: AuthErrorCode.networkError.rawValue
+        )
+        XCTAssertEqual(
+            FirebaseAuthFailurePresentation.messageKey(for: networkFailure),
+            "We couldn't connect to the sign-in service. Check your connection and retry."
+        )
+
+        let providerDisabled = NSError(
+            domain: AuthErrorDomain,
+            code: AuthErrorCode.operationNotAllowed.rawValue
+        )
+        XCTAssertEqual(
+            FirebaseAuthFailurePresentation.messageKey(for: providerDisabled),
+            "This sign-in method is not enabled. Contact support."
+        )
+
+        let unrelatedFailure = NSError(domain: "FirestoreErrorDomain", code: 7)
+        XCTAssertEqual(
+            FirebaseAuthFailurePresentation.messageKey(for: unrelatedFailure),
+            "The sign-in service returned an error. Please try again."
+        )
+    }
 
     // MARK: - UserProfile Tests
     

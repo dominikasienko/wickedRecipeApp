@@ -14,7 +14,6 @@ struct ProfileView: View {
     @Environment(ProfileManager.self) private var profileManager
     
     @State private var showingEditView = false
-    @State private var showingPasswordResetAlert = false
     
 // MARK: - Profile Image Subview
     

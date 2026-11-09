@@ -5,9 +5,39 @@
       "comment" : "Bundle display name",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wicked Recipe"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
+            "value" : "Wicked Recipe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wicked Recipe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wicked Recipe"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wicked Recipe"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "Wicked Recipe"
           }
         }
@@ -17,9 +47,39 @@
       "comment" : "Bundle name",
       "extractionState" : "extracted_with_value",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RecipePlannerIOS"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "new",
+            "value" : "RecipePlannerIOS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RecipePlannerIOS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RecipePlannerIOS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RecipePlannerIOS"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
             "value" : "RecipePlannerIOS"
           }
         }
@@ -31,8 +91,8 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Diese App benötigt Zugriff auf die Fotomediathek, damit du Rezept- und Profilfotos hinzufügen kannst."
+            "state" : "translated",
+            "value" : "Diese App benötigt Zugriff auf deine Fotomediathek, damit du Fotos zu Rezepten und deinem Profil hinzufügen kannst."
           }
         },
         "en" : {
@@ -43,26 +103,26 @@
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Esta app necesita acceder a la fototeca para que puedas añadir fotos de recetas y de perfil."
+            "state" : "translated",
+            "value" : "Esta app necesita acceder a tu fototeca para que puedas añadir fotos a tus recetas y a tu perfil."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Cette app a besoin d’accéder à votre photothèque pour ajouter des photos de recettes et de profil."
+            "state" : "translated",
+            "value" : "Cette app a besoin d’accéder à votre photothèque pour vous permettre d’ajouter des photos à vos recettes et à votre profil."
           }
         },
         "it" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Questa app deve accedere alla libreria foto per consentirti di aggiungere foto alle ricette e al profilo."
+            "state" : "translated",
+            "value" : "Questa app ha bisogno di accedere alla libreria foto per permetterti di aggiungere foto alle ricette e al profilo."
           }
         },
         "pl" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Aplikacja potrzebuje dostępu do biblioteki zdjęć, aby umożliwić dodawanie zdjęć przepisów i profilu."
+            "state" : "translated",
+            "value" : "Ta aplikacja potrzebuje dostępu do biblioteki zdjęć, aby umożliwić dodawanie zdjęć do przepisów i profilu."
           }
         }
       }

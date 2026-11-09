@@ -46,19 +46,6 @@ class WaterManager {
     private(set) var currentDate: Date
     var allRecords: [WaterRecord] = []
 
-    /// A date-filtered view of the authoritative entry collection. Records that were
-    /// historically written into another day's document still appear on their timestamp's day.
-    var todayRecord: WaterRecord? {
-        guard !hasClearedLocalData else { return nil }
-        return WaterRecord(
-            id: WaterIntakeDay.documentID(for: currentDate, calendar: calendar),
-            userId: userId,
-            entries: WaterIntakeDay.entries(in: allRecords, on: currentDate, calendar: calendar),
-            amountMl: 0,
-            timestamp: currentDate
-        )
-    }
-
     var todayEntries: [WaterEntry] {
         WaterIntakeDay.entries(in: allRecords, on: currentDate, calendar: calendar)
             .sorted { $0.timestamp > $1.timestamp }

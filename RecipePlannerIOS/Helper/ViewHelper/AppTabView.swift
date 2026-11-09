@@ -6,8 +6,6 @@
 //
 
 import SwiftUI
-import FirebaseAuth
-import Observation
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -72,11 +70,7 @@ enum TabItem: String, CaseIterable {
 }
 
 struct AppTabView: View {
-    @Environment(AuthManager.self) private var authManager
-    @Environment(ProfileManager.self) private var profileManager
     @Environment(WaterManager.self) private var waterManager
-    @Environment(RecipeManager.self) private var recipeManager
-    @Environment(MealPlannerManager.self) private var mealPlanManager
     @Environment(\.scenePhase) private var scenePhase
     
     @State private var selectedTab: TabItem = .home

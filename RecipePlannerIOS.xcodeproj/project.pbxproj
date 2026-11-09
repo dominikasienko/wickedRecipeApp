@@ -7,17 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		8D0DAE2B2EC844EF00F290E2 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 8D0DAE2A2EC844EF00F290E2 /* FirebaseAnalytics */; };
-		8D0DAE2D2EC844EF00F290E2 /* FirebaseAnalyticsCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8D0DAE2C2EC844EF00F290E2 /* FirebaseAnalyticsCore */; };
-		8D0DAE2F2EC844EF00F290E2 /* FirebaseAnalyticsIdentitySupport in Frameworks */ = {isa = PBXBuildFile; productRef = 8D0DAE2E2EC844EF00F290E2 /* FirebaseAnalyticsIdentitySupport */; };
 		8D0DAE312EC844EF00F290E2 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 8D0DAE302EC844EF00F290E2 /* FirebaseAuth */; };
 		8D0DAE332EC844EF00F290E2 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 8D0DAE322EC844EF00F290E2 /* FirebaseCore */; };
-		8D0DAE352EC844EF00F290E2 /* FirebaseDatabase in Frameworks */ = {isa = PBXBuildFile; productRef = 8D0DAE342EC844EF00F290E2 /* FirebaseDatabase */; };
 		8D0DAE372EC844EF00F290E2 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 8D0DAE362EC844EF00F290E2 /* FirebaseFirestore */; };
 		8D0DAE392EC844EF00F290E2 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = 8D0DAE382EC844EF00F290E2 /* FirebaseStorage */; };
-		8D363C722EC8E20300E807D4 /* FirebaseFirestoreCombine-Community in Frameworks */ = {isa = PBXBuildFile; productRef = 8D363C712EC8E20300E807D4 /* FirebaseFirestoreCombine-Community */; };
-		8D363C742EC8E20300E807D4 /* FirebaseStorageCombine-Community in Frameworks */ = {isa = PBXBuildFile; productRef = 8D363C732EC8E20300E807D4 /* FirebaseStorageCombine-Community */; };
-		8DCCF0FA2ECB7823002EA456 /* SDWebImageSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 8DCCF0F92ECB7823002EA456 /* SDWebImageSwiftUI */; };
 		8DDCB9FF2F4A272F00587C97 /* OpenFoodFactsSDK in Frameworks */ = {isa = PBXBuildFile; productRef = 8DDCB9FE2F4A272F00587C97 /* OpenFoodFactsSDK */; };
 		A11B2C3D4E5F678901234567 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = A11B2C3D4E5F678901234568 /* FirebaseFunctions */; };
 		B22A2C3D4E5F678901234567 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = B22A2C3D4E5F678901234568 /* FirebaseAppCheck */; };
@@ -83,16 +76,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				8D0DAE352EC844EF00F290E2 /* FirebaseDatabase in Frameworks */,
-				8D0DAE2B2EC844EF00F290E2 /* FirebaseAnalytics in Frameworks */,
-				8D363C742EC8E20300E807D4 /* FirebaseStorageCombine-Community in Frameworks */,
 				8D0DAE332EC844EF00F290E2 /* FirebaseCore in Frameworks */,
-				8D363C722EC8E20300E807D4 /* FirebaseFirestoreCombine-Community in Frameworks */,
 				8DDCB9FF2F4A272F00587C97 /* OpenFoodFactsSDK in Frameworks */,
-				8D0DAE2D2EC844EF00F290E2 /* FirebaseAnalyticsCore in Frameworks */,
-				8D0DAE2F2EC844EF00F290E2 /* FirebaseAnalyticsIdentitySupport in Frameworks */,
 				8D0DAE392EC844EF00F290E2 /* FirebaseStorage in Frameworks */,
-				8DCCF0FA2ECB7823002EA456 /* SDWebImageSwiftUI in Frameworks */,
 				8D0DAE312EC844EF00F290E2 /* FirebaseAuth in Frameworks */,
 				8D0DAE372EC844EF00F290E2 /* FirebaseFirestore in Frameworks */,
 				A11B2C3D4E5F678901234567 /* FirebaseFunctions in Frameworks */,
@@ -158,19 +144,12 @@
 			);
 			name = RecipePlannerIOS;
 			packageProductDependencies = (
-				8D0DAE2A2EC844EF00F290E2 /* FirebaseAnalytics */,
-				8D0DAE2C2EC844EF00F290E2 /* FirebaseAnalyticsCore */,
-				8D0DAE2E2EC844EF00F290E2 /* FirebaseAnalyticsIdentitySupport */,
 				8D0DAE302EC844EF00F290E2 /* FirebaseAuth */,
 				8D0DAE322EC844EF00F290E2 /* FirebaseCore */,
-				8D0DAE342EC844EF00F290E2 /* FirebaseDatabase */,
 				8D0DAE362EC844EF00F290E2 /* FirebaseFirestore */,
 				8D0DAE382EC844EF00F290E2 /* FirebaseStorage */,
 				A11B2C3D4E5F678901234568 /* FirebaseFunctions */,
 				B22A2C3D4E5F678901234568 /* FirebaseAppCheck */,
-				8D363C712EC8E20300E807D4 /* FirebaseFirestoreCombine-Community */,
-				8D363C732EC8E20300E807D4 /* FirebaseStorageCombine-Community */,
-				8DCCF0F92ECB7823002EA456 /* SDWebImageSwiftUI */,
 				8DDCB9FE2F4A272F00587C97 /* OpenFoodFactsSDK */,
 			);
 			productName = RecipePlannerIOS;
@@ -262,7 +241,6 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
-				8DCCF0F82ECB7823002EA456 /* XCRemoteSwiftPackageReference "SDWebImageSwiftUI" */,
 				8DDCB9FD2F4A272F00587C97 /* XCRemoteSwiftPackageReference "openfoodfacts-swift" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -678,14 +656,6 @@
 				version = 12.6.0;
 			};
 		};
-		8DCCF0F82ECB7823002EA456 /* XCRemoteSwiftPackageReference "SDWebImageSwiftUI" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/SDWebImage/SDWebImageSwiftUI";
-			requirement = {
-				kind = exactVersion;
-				version = 3.1.4;
-			};
-		};
 		8DDCB9FD2F4A272F00587C97 /* XCRemoteSwiftPackageReference "openfoodfacts-swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/openfoodfacts/openfoodfacts-swift.git";
@@ -697,21 +667,6 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		8D0DAE2A2EC844EF00F290E2 /* FirebaseAnalytics */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAnalytics;
-		};
-		8D0DAE2C2EC844EF00F290E2 /* FirebaseAnalyticsCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAnalyticsCore;
-		};
-		8D0DAE2E2EC844EF00F290E2 /* FirebaseAnalyticsIdentitySupport */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAnalyticsIdentitySupport;
-		};
 		8D0DAE302EC844EF00F290E2 /* FirebaseAuth */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
@@ -722,11 +677,6 @@
 			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseCore;
 		};
-		8D0DAE342EC844EF00F290E2 /* FirebaseDatabase */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseDatabase;
-		};
 		8D0DAE362EC844EF00F290E2 /* FirebaseFirestore */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
@@ -736,21 +686,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseStorage;
-		};
-		8D363C712EC8E20300E807D4 /* FirebaseFirestoreCombine-Community */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = "FirebaseFirestoreCombine-Community";
-		};
-		8D363C732EC8E20300E807D4 /* FirebaseStorageCombine-Community */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8D0DAE292EC844EF00F290E2 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = "FirebaseStorageCombine-Community";
-		};
-		8DCCF0F92ECB7823002EA456 /* SDWebImageSwiftUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 8DCCF0F82ECB7823002EA456 /* XCRemoteSwiftPackageReference "SDWebImageSwiftUI" */;
-			productName = SDWebImageSwiftUI;
 		};
 		8DDCB9FE2F4A272F00587C97 /* OpenFoodFactsSDK */ = {
 			isa = XCSwiftPackageProductDependency;

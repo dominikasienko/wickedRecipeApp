@@ -1,13 +1,6 @@
 import Foundation
 import SwiftUI
 
-struct HydrationReference: Identifiable {
-    let id: String
-    let title: LocalizedStringKey
-    let detail: LocalizedStringKey
-    let url: URL
-}
-
 enum MilkChoice: String, CaseIterable, Identifiable, Codable {
     case regular
     case threeTwo
@@ -188,20 +181,6 @@ struct HydrationDrinkSelection: Identifiable, Hashable {
 }
 
 enum HydrationDrinkCatalog {
-    static let references: [HydrationReference] = [
-        HydrationReference(
-            id: "efsa-water-ai",
-            title: AppLocalization.key("EFSA total-water adequate intake (2010)"),
-            detail: AppLocalization.key("The reference includes all drinks and moisture in food; it assumes moderate temperature and activity."),
-            url: URL(string: "https://efsa.onlinelibrary.wiley.com/doi/10.2903/j.efsa.2010.1459")!
-        ),
-        HydrationReference(
-            id: "beverage-hydration-trial",
-            title: AppLocalization.key("Beverage hydration index trial (2016)"),
-            detail: AppLocalization.key("This short-term study does not establish precise hydration percentages for every drink."),
-            url: URL(string: "https://pubmed.ncbi.nlm.nih.gov/26702122/")!
-        )
-    ]
     
     static func selection(for type: HydrationDrinkType, milkChoice: MilkChoice?) -> HydrationDrinkSelection {
         if type.supportsMilkChoice {
