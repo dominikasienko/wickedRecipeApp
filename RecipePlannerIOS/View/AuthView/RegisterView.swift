@@ -42,6 +42,7 @@ struct RegisterView: View {
     @State private var selectedDiets: [String] = []
 
     @State private var userImage: UIImage?
+    @State private var userImageData: Data?
     @State private var tempImageURL: String? = nil
 
     @State private var errorMessage: LocalizedStringKey?
@@ -72,7 +73,11 @@ struct RegisterView: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Color.white.opacity(0.72))
 
-                        ProfileImagePickerView(profileImage: $userImage, profileImageURL: $tempImageURL)
+                        ProfileImagePickerView(
+                            profileImage: $userImage,
+                            profileImageData: $userImageData,
+                            profileImageURL: $tempImageURL
+                        )
 
                         accountSection
                         personalSection
@@ -466,8 +471,8 @@ struct RegisterView: View {
 
                 var imageURL: String? = nil
 
-                if let image = self.userImage {
-                    imageURL = try await self.storageManager.uploadProfileImage(image: image, userId: uid)
+                if let imageData = self.userImageData {
+                    imageURL = try await self.storageManager.uploadProfileImage(data: imageData, userId: uid)
                 }
 
                 let profile = UserProfile(

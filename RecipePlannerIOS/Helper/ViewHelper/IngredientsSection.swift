@@ -108,18 +108,18 @@ private struct SectionalIngredientsContent: View {
     let units: [String]
 
     var body: some View {
-        ForEach(sections) { section in
+        ForEach($sections) { sectionBinding in
+            let section = sectionBinding.wrappedValue
             DisclosureGroup(isExpanded: .constant(true)) {
-                ForEach(section.ingredients) { ingredient in
-                    if let ingredientBinding = ingredientBinding(for: ingredient.id, in: section.id) {
-                        IngredientRowEditor(
-                            ingredient: ingredientBinding,
-                            units: units,
-                            onDelete: {
-                                deleteIngredient(ingredientID: ingredient.id, in: section.id)
-                            }
-                        )
-                    }
+                ForEach(sectionBinding.ingredients) { ingredientBinding in
+                    let ingredientID = ingredientBinding.wrappedValue.id
+                    IngredientRowEditor(
+                        ingredient: ingredientBinding,
+                        units: units,
+                        onDelete: {
+                            deleteIngredient(ingredientID: ingredientID, in: section.id)
+                        }
+                    )
                 }
                 .onMove { indices, newOffset in
                     moveIngredients(in: section.id, from: indices, to: newOffset)
@@ -127,7 +127,9 @@ private struct SectionalIngredientsContent: View {
                 
                 Button(action: {
                     withAnimation {
-                        appendIngredient(to: section.id)
+                        var updatedSection = sectionBinding.wrappedValue
+                        updatedSection.ingredients.append(Ingredient(name: "", quantity: 1, unit: "g"))
+                        sectionBinding.wrappedValue = updatedSection
                     }
                 }) {
                     HStack {
@@ -145,15 +147,13 @@ private struct SectionalIngredientsContent: View {
                 HStack {
                     Image(systemName: "square.stack.3d.up.fill")
                         .foregroundColor(Color.glindaPink)
-                    if let titleBinding = titleBinding(for: section.id) {
-                        NativeTextField(
-                            text: titleBinding,
-                            placeholder: "Section Title (e.g., Cake)",
-                            autocorrectionType: .default,
-                            autocapitalizationType: .words
-                        )
-                        .fontWeight(.bold)
-                    }
+                    NativeTextField(
+                        text: sectionBinding.title,
+                        placeholder: "Section Title (e.g., Cake)",
+                        autocorrectionType: .default,
+                        autocapitalizationType: .words
+                    )
+                    .fontWeight(.bold)
                     
                     Spacer()
                     
@@ -192,59 +192,12 @@ private struct SectionalIngredientsContent: View {
         .listRowBackground(Color.black.opacity(0.2))
     }
 
-    // MARK: - Bindings helpers
-
-    private func titleBinding(for sectionID: UUID) -> Binding<String>? {
-        guard sections.contains(where: { $0.id == sectionID }) else {
-            return nil
-        }
-
-        return Binding(
-            get: {
-                sections.first(where: { $0.id == sectionID })?.title ?? ""
-            },
-            set: { newValue in
-                guard let index = sections.firstIndex(where: { $0.id == sectionID }) else { return }
-                sections[index].title = newValue
-            }
-        )
-    }
-
-    private func ingredientBinding(for ingredientID: UUID, in sectionID: UUID) -> Binding<Ingredient>? {
-        guard let section = sections.first(where: { $0.id == sectionID }),
-              section.ingredients.contains(where: { $0.id == ingredientID }) else {
-            return nil
-        }
-
-        return Binding(
-            get: {
-                guard let section = sections.first(where: { $0.id == sectionID }),
-                      let ingredient = section.ingredients.first(where: { $0.id == ingredientID }) else {
-                    return Ingredient(id: ingredientID, name: "", quantity: 1, unit: "g")
-                }
-                return ingredient
-            },
-            set: { newValue in
-                guard let sIndex = sections.firstIndex(where: { $0.id == sectionID }),
-                      let iIndex = sections[sIndex].ingredients.firstIndex(where: { $0.id == ingredientID }) else { return }
-                sections[sIndex].ingredients[iIndex] = newValue
-            }
-        )
-    }
-
     // MARK: - Mutations
 
     private func deleteSection(_ sectionID: UUID) {
         if let idx = sections.firstIndex(where: { $0.id == sectionID }) {
             sections.remove(at: idx)
         }
-    }
-
-    private func appendIngredient(to sectionID: UUID) {
-        guard let sIndex = sections.firstIndex(where: { $0.id == sectionID }) else { return }
-        sections[sIndex].ingredients.append(
-            Ingredient(id: UUID(), name: "", quantity: 1, unit: "g")
-        )
     }
 
     private func deleteIngredient(ingredientID: UUID, in sectionID: UUID) {
@@ -267,16 +220,15 @@ private struct FlatIngredientsContent: View {
     let units: [String]
 
     var body: some View {
-        ForEach(ingredients) { ingredient in
-            if let ingredientBinding = binding(for: ingredient.id) {
-                IngredientRowEditor(
-                    ingredient: ingredientBinding,
-                    units: units,
-                    onDelete: {
-                        deleteIngredient(id: ingredient.id)
-                    }
-                )
-            }
+        ForEach($ingredients) { ingredientBinding in
+            let ingredientID = ingredientBinding.wrappedValue.id
+            IngredientRowEditor(
+                ingredient: ingredientBinding,
+                units: units,
+                onDelete: {
+                    deleteIngredient(id: ingredientID)
+                }
+            )
         }
         .onMove { indices, newOffset in
             ingredients.move(fromOffsets: indices, toOffset: newOffset)
@@ -299,20 +251,6 @@ private struct FlatIngredientsContent: View {
         }
         .buttonStyle(.borderless)
         .listRowBackground(Color.black.opacity(0.2))
-    }
-
-    private func binding(for id: UUID) -> Binding<Ingredient>? {
-        guard ingredients.contains(where: { $0.id == id }) else { return nil }
-
-        return Binding(
-            get: {
-                ingredients.first(where: { $0.id == id }) ?? Ingredient(id: id, name: "", quantity: 1, unit: "g")
-            },
-            set: { newValue in
-                guard let index = ingredients.firstIndex(where: { $0.id == id }) else { return }
-                ingredients[index] = newValue
-            }
-        )
     }
 
     private func deleteIngredient(id: UUID) {

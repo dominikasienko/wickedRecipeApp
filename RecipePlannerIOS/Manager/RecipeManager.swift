@@ -8,7 +8,6 @@
 import Foundation
 import FirebaseFirestore
 import Observation
-import UIKit
 import FirebaseAuth
 
 enum RecipeDeletionError: LocalizedError, Equatable {
@@ -68,7 +67,7 @@ class RecipeManager {
     
     func saveRecipe(
         recipe: Recipe,
-        newImage: UIImage?,
+        newImageData: Data?,
         existingImageURL: String?,
         storageManager: StorageManager
     ) async throws -> Recipe {
@@ -93,9 +92,9 @@ class RecipeManager {
         }
 
         var uploadedImageURL: String?
-        if let newImage {
+        if let newImageData {
             let imagePath = "user_recipes/\(recipeToSave.userId)/\(documentReference.documentID).jpg"
-            let newPath = try await storageManager.uploadImage(image: newImage, path: imagePath)
+            let newPath = try await storageManager.uploadImage(data: newImageData, path: imagePath)
             uploadedImageURL = newPath
             recipeToSave.imageURL = newPath
         }

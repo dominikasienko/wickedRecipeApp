@@ -8,7 +8,6 @@
 import Foundation
 import FirebaseStorage
 import FirebaseAuth
-import UIKit
 import Observation
 
 /// Zarządza operacjami przesyłania, pobierania i usuwania plików (obrazów) w Firebase Storage.
@@ -27,7 +26,7 @@ class StorageManager {
         case ownershipMismatch
     }
 
-    func uploadImage(image: UIImage, path: String) async throws -> String {
+    func uploadImage(data: Data, path: String) async throws -> String {
         guard let uid = Auth.auth().currentUser?.uid else {
             throw StorageError.missingUserId
         }
@@ -35,28 +34,29 @@ class StorageManager {
                 || path.hasPrefix("user_recipes/\(uid)/") else {
             throw StorageError.ownershipMismatch
         }
-        guard let data = image.jpegData(compressionQuality: 0.75) else {
-            throw StorageError.invalidImageFormat
-        }
         guard !data.isEmpty, data.count <= 5 * 1024 * 1024 else {
             throw StorageError.imageTooLarge
         }
         
         let imageRef = storage().reference().child(path)
+        let storedPath = imageRef.fullPath
         let metadata = StorageMetadata()
         metadata.contentType = "image/jpeg"
         let _ = try await imageRef.putDataAsync(data, metadata: metadata)
-        return imageRef.fullPath
+        await MainActor.run {
+            AsyncImageMemoryCache.shared.removeImage(for: storedPath)
+        }
+        return storedPath
     }
     
     // REMOVED: unused function uploadRecipeImage(image:recipeId:)
     
-    func uploadProfileImage(image: UIImage, userId: String) async throws -> String {
+    func uploadProfileImage(data: Data, userId: String) async throws -> String {
         guard Auth.auth().currentUser?.uid == userId else {
             throw StorageError.ownershipMismatch
         }
         let path = "users/\(userId)/profile.jpg"
-        return try await uploadImage(image: image, path: path)
+        return try await uploadImage(data: data, path: path)
     }
     
     private func reference(for storedPathOrURL: String) throws -> StorageReference {
@@ -103,6 +103,9 @@ class StorageManager {
         } catch {
             throw error
         }
+        await MainActor.run {
+            AsyncImageMemoryCache.shared.removeImage(for: storedPathOrURL)
+        }
     }
 
     /// Deletes only the recipe's owner-scoped, deterministic image path.
@@ -116,10 +119,14 @@ class StorageManager {
 
         let imageRef = storage().reference()
             .child("user_recipes/\(userId)/\(recipeId).jpg")
+        let storedPath = imageRef.fullPath
         do {
             try await imageRef.delete()
         } catch let error as NSError where error.code == StorageErrorCode.objectNotFound.rawValue {
             // A recipe without an uploaded image is already clean.
+        }
+        await MainActor.run {
+            AsyncImageMemoryCache.shared.removeImage(for: storedPath)
         }
     }
     
@@ -138,6 +145,9 @@ class StorageManager {
             // Ignorujemy błąd, jeśli plik profilowy nie istnieje
         } catch {
             throw error
+        }
+        await MainActor.run {
+            AsyncImageMemoryCache.shared.removeImage(for: path)
         }
     }
 }

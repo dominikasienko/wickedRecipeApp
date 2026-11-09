@@ -67,12 +67,13 @@ private struct SectionalInstructionsContent: View {
     @Binding var sections: [RecipeSection]
 
     var body: some View {
-        ForEach(sections) { section in
+        ForEach($sections) { sectionBinding in
+            let section = sectionBinding.wrappedValue
             DisclosureGroup(isExpanded: .constant(true)) {
                 ForEach(section.instructions.indices, id: \.self) { instructionIndex in
                     InstructionRowEditor(
                         index: instructionIndex + 1,
-                        instruction: instructionBinding(sectionID: section.id, instructionIndex: instructionIndex),
+                        instruction: sectionBinding.instructions[instructionIndex],
                         onDelete: {
                             deleteInstruction(sectionID: section.id, at: instructionIndex)
                         }
@@ -84,7 +85,9 @@ private struct SectionalInstructionsContent: View {
                 
                 Button(action: {
                     withAnimation {
-                        appendInstruction(to: section.id)
+                        var updatedSection = sectionBinding.wrappedValue
+                        updatedSection.instructions.append("")
+                        sectionBinding.wrappedValue = updatedSection
                     }
                 }) {
                     HStack {
@@ -102,7 +105,7 @@ private struct SectionalInstructionsContent: View {
                 HStack {
                     Image(systemName: "list.clipboard.fill")
                         .foregroundColor(Color.wickedGreen)
-                    let sectionTitle = title(for: section.id)
+                    let sectionTitle = sectionBinding.wrappedValue.title
                     if sectionTitle.isEmpty {
                         Text("Untitled Section")
                             .bold()
@@ -116,15 +119,6 @@ private struct SectionalInstructionsContent: View {
             }
             .listRowBackground(Color.black.opacity(0.2))
         }
-    }
-
-    private func title(for sectionID: UUID) -> String {
-        sections.first(where: { $0.id == sectionID })?.title ?? ""
-    }
-
-    private func appendInstruction(to sectionID: UUID) {
-        guard let sectionIndex = sections.firstIndex(where: { $0.id == sectionID }) else { return }
-        sections[sectionIndex].instructions.append("")
     }
 
     private func moveInstructions(in sectionID: UUID, from indices: IndexSet, to newOffset: Int) {
@@ -141,34 +135,16 @@ private struct SectionalInstructionsContent: View {
         }
     }
 
-    private func instructionBinding(sectionID: UUID, instructionIndex: Int) -> Binding<String> {
-        Binding(
-            get: {
-                guard let sectionIndex = sections.firstIndex(where: { $0.id == sectionID }),
-                      sections[sectionIndex].instructions.indices.contains(instructionIndex) else {
-                    return ""
-                }
-                return sections[sectionIndex].instructions[instructionIndex]
-            },
-            set: { newValue in
-                guard let sectionIndex = sections.firstIndex(where: { $0.id == sectionID }),
-                      sections[sectionIndex].instructions.indices.contains(instructionIndex) else { return }
-                sections[sectionIndex].instructions[instructionIndex] = newValue
-            }
-        )
-    }
 }
 
 private struct FlatInstructionsContent: View {
     @Binding var instructions: [String]
 
     var body: some View {
-        let enumerated = Array(instructions.enumerated())
-        
-        ForEach(enumerated, id: \.offset) { index, _ in
+        ForEach(instructions.indices, id: \.self) { index in
             InstructionRowEditor(
                 index: index + 1,
-                instruction: instructionBinding(at: index),
+                instruction: $instructions[index],
                 onDelete: {
                     deleteInstruction(at: index)
                 }
@@ -204,15 +180,4 @@ private struct FlatInstructionsContent: View {
         }
     }
 
-    private func instructionBinding(at index: Int) -> Binding<String> {
-        Binding(
-            get: {
-                instructions.indices.contains(index) ? instructions[index] : ""
-            },
-            set: { newValue in
-                guard instructions.indices.contains(index) else { return }
-                instructions[index] = newValue
-            }
-        )
-    }
 }

@@ -14,6 +14,7 @@ struct ProfileImagePickerView: View {
     @State private var imageLoadRequestID = UUID()
     
     @Binding var profileImage: UIImage?
+    @Binding var profileImageData: Data?
     @Binding var profileImageURL: String?
     var onImageSelected: () -> Void = {}
     var onImageRemoved: () -> Void = {}
@@ -46,23 +47,33 @@ struct ProfileImagePickerView: View {
                     guard let newValue else { return }
                     let requestID = UUID()
                     imageLoadRequestID = requestID
-                    Task {
-                        if let data = try? await newValue.loadTransferable(type: Data.self),
-                           let image = UIImage(data: data) {
-                            guard imageLoadRequestID == requestID else { return }
-                            profileImage = image
-                            profileImageURL = nil
-                            onImageSelected()
-                        } else {
+                    Task { @MainActor in
+                        guard let sourceData = try? await newValue.loadTransferable(type: Data.self),
+                              imageLoadRequestID == requestID,
+                              !Task.isCancelled,
+                              let preparedData = try? await UserImageProcessor.prepareJPEGData(
+                                from: sourceData,
+                                maxPixelDimension: 1_024
+                              ),
+                              imageLoadRequestID == requestID,
+                              !Task.isCancelled,
+                              let image = UIImage(data: preparedData) else {
                             guard imageLoadRequestID == requestID else { return }
                             selectedItem = nil
+                            return
                         }
+
+                        profileImage = image
+                        profileImageData = preparedData
+                        profileImageURL = nil
+                        onImageSelected()
                     }
                 }
                 
                 if profileImage != nil || profileImageURL != nil {
                     Button("Delete photo") {
                         profileImage = nil
+                        profileImageData = nil
                         profileImageURL = nil
                         selectedItem = nil
                         imageLoadRequestID = UUID()

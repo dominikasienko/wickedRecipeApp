@@ -19,6 +19,7 @@ struct ProfileEditView: View {
     @State private var editableProfile: UserProfile
     @State private var referenceWeightInput: String
     @State private var selectedImage: UIImage?
+    @State private var selectedImageData: Data?
     @State private var profileImageEditState: ProfileImageEditState = .unchanged
     @State private var savingError: LocalizedStringKey?
     @State private var dismissAfterAlert = false
@@ -35,6 +36,7 @@ struct ProfileEditView: View {
                 Section("Profile picture") {
                     ProfileImagePickerView(
                         profileImage: $selectedImage,
+                        profileImageData: $selectedImageData,
                         profileImageURL: $editableProfile.profileImageURL,
                         onImageSelected: { profileImageEditState = .replacement },
                         onImageRemoved: { profileImageEditState = .removal }
@@ -197,11 +199,11 @@ struct ProfileEditView: View {
             case .unchanged:
                 break
             case .replacement:
-                guard let image = selectedImage else {
+                guard selectedImage != nil, let imageData = selectedImageData else {
                     savingError = AppLocalization.key("The selected profile photo is unavailable. Please choose it again.")
                     return
                 }
-                let url = try await storageManager.uploadProfileImage(image: image, userId: uid)
+                let url = try await storageManager.uploadProfileImage(data: imageData, userId: uid)
                 guard let updatedProfile = profileImageEditState.applying(to: profileToSave, replacementURL: url) else {
                     savingError = AppLocalization.key("The selected profile photo is unavailable. Please choose it again.")
                     return

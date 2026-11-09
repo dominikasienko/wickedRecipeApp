@@ -15,33 +15,38 @@ struct WickedAmbientGlowLayer: View {
         Color.clear
             .overlay(alignment: .topTrailing) {
                 if pinkOpacity > 0 {
-                    Ellipse()
-                        .fill(Color.glindaPink.opacity(pinkOpacity))
-                        .frame(width: pinkDiameter, height: pinkDiameter)
-                        .blur(radius: pinkDiameter * 0.33)
+                    radialGlow(color: .glindaPink, opacity: pinkOpacity, diameter: pinkDiameter)
                         .offset(x: pinkDiameter * 0.35, y: -pinkDiameter * 0.33)
                 }
             }
             .overlay(alignment: .bottomLeading) {
                 if greenOpacity > 0 {
-                    Ellipse()
-                        .fill(Color.wickedGreen.opacity(greenOpacity))
-                        .frame(width: greenDiameter, height: greenDiameter)
-                        .blur(radius: greenDiameter * 0.38)
+                    radialGlow(color: .wickedGreen, opacity: greenOpacity, diameter: greenDiameter)
                         .offset(x: -greenDiameter * 0.25, y: greenDiameter * 0.28)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
                 if blueOpacity > 0 {
-                    Ellipse()
-                        .fill(Color.wickedBlue.opacity(blueOpacity))
-                        .frame(width: blueDiameter, height: blueDiameter)
-                        .blur(radius: blueDiameter * 0.4)
+                    radialGlow(color: .wickedBlue, opacity: blueOpacity, diameter: blueDiameter)
                         .offset(x: blueDiameter * 0.4, y: blueDiameter * 0.06)
                 }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+
+    private func radialGlow(color: Color, opacity: Double, diameter: CGFloat) -> some View {
+        RadialGradient(
+            stops: [
+                .init(color: color.opacity(opacity), location: 0),
+                .init(color: color.opacity(opacity * 0.55), location: 0.48),
+                .init(color: color.opacity(0), location: 1)
+            ],
+            center: .center,
+            startRadius: 0,
+            endRadius: diameter * 0.72
+        )
+        .frame(width: diameter, height: diameter)
     }
 }
 

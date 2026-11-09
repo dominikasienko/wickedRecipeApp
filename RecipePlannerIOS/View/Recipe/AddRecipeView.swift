@@ -31,7 +31,10 @@ struct AddRecipeView: View {
     
     @State private var useSections: Bool = false
     @State private var selectedImage: UIImage?
+    @State private var selectedImageData: Data?
+    @State private var imageWasChanged = false
     @State private var isShowingImagePicker = false
+    @State private var isSaving = false
     @State private var showingSaveError = false
     @State private var saveErrorMessage: LocalizedStringKey = AppLocalization.key("The recipe could not be saved. Check your connection or permissions.")
     
@@ -46,12 +49,20 @@ struct AddRecipeView: View {
     }
 
     private var isFormValid: Bool {
-        guard !name.isEmpty else { return false }
-        
-        let allIngredients = sections.flatMap { $0.ingredients }.filter { !$0.name.isEmpty && $0.quantity >= 0 }
-        let allInstructions = sections.flatMap { $0.instructions }.filter { !$0.isEmpty }
-        
-        return !allIngredients.isEmpty && !allInstructions.isEmpty
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+
+        let hasIngredient = sections.contains { section in
+            section.ingredients.contains {
+                !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.quantity >= 0
+            }
+        }
+        let hasInstruction = sections.contains { section in
+            section.instructions.contains {
+                !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+        }
+
+        return hasIngredient && hasInstruction
     }
 
 // MARK: - View Body
@@ -129,15 +140,21 @@ struct AddRecipeView: View {
                 .listRowSeparatorTint(Color.white.opacity(0.3))
 
                 Section {
-                    Button("Save Recipe") {
+                    Button {
                         Task {
                             await saveRecipe()
+                        }
+                    } label: {
+                        if isSaving {
+                            ProgressView()
+                        } else {
+                            Text("Save Recipe")
                         }
                     }
                     .frame(maxWidth: .infinity)
                     .buttonStyle(.borderedProminent)
                     .tint(Color.wickedGreen)
-                    .disabled(!isFormValid)
+                    .disabled(!isFormValid || isSaving)
                 }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -150,7 +167,12 @@ struct AddRecipeView: View {
         }
         .navigationTitle("Add Recipe")
         .sheet(isPresented: $isShowingImagePicker) {
-            ImagePickerView(selectedImage: $selectedImage, isPresented: $isShowingImagePicker)
+            ImagePickerView(
+                selectedImage: $selectedImage,
+                selectedImageData: $selectedImageData,
+                imageWasChanged: $imageWasChanged,
+                isPresented: $isShowingImagePicker
+            )
         }
         .alert("Saving Error", isPresented: $showingSaveError) {
             Button("OK", role: .cancel) { }
@@ -162,12 +184,16 @@ struct AddRecipeView: View {
 // MARK: - Save Function
     
     private func saveRecipe() async {
+        guard !isSaving else { return }
         guard let userId = authManager.user?.uid else {
             print("SAVE ERROR: No user UID.")
             saveErrorMessage = AppLocalization.key( "The recipe could not be saved. Check your connection or permissions.")
             showingSaveError = true
             return
         }
+
+        isSaving = true
+        defer { isSaving = false }
         
         let cleanedSections = sections
             .map { section in
@@ -213,7 +239,7 @@ struct AddRecipeView: View {
         do {
             let saved = try await recipeManager.saveRecipe(
                 recipe: newRecipe,
-                newImage: selectedImage,
+                newImageData: imageWasChanged ? selectedImageData : nil,
                 existingImageURL: nil,
                 storageManager: storageManager
             )

@@ -8,7 +8,6 @@
 import SwiftUI
 import UIKit
 import FirebaseAuth
-import PhotosUI
 
 private let customListRowBackground = Color(uiColor: .black.withAlphaComponent(0.2))
 
@@ -37,6 +36,7 @@ struct EditRecipeView: View {
     
     // Image Handling
     @State private var selectedImage: UIImage?
+    @State private var selectedImageData: Data?
     @State private var imageWasChanged: Bool = false
     @State private var imageWasRemoved: Bool = false
     @State private var isShowingImagePicker = false
@@ -268,9 +268,15 @@ struct EditRecipeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                Button("Save") {
+                Button {
                     Task {
                         await handleUpdateRecipe()
+                    }
+                } label: {
+                    if isSaving {
+                        ProgressView()
+                    } else {
+                        Text("Save")
                     }
                 }
                 .disabled(!isFormValid || isSaving || isDeleting)
@@ -315,7 +321,12 @@ struct EditRecipeView: View {
             }
         }
         .sheet(isPresented: $isShowingImagePicker) {
-            ImagePicker(selectedImage: $selectedImage, imageWasChanged: $imageWasChanged)
+            ImagePickerView(
+                selectedImage: $selectedImage,
+                selectedImageData: $selectedImageData,
+                imageWasChanged: $imageWasChanged,
+                isPresented: $isShowingImagePicker
+            )
                 .onDisappear {
                     if imageWasChanged && selectedImage != nil {
                         imageWasRemoved = false
@@ -378,7 +389,7 @@ struct EditRecipeView: View {
             : finalRecipe.notes
         
         // Image Logic
-        let newImageToUpload: UIImage? = (imageWasChanged && !imageWasRemoved) ? selectedImage : nil
+        let newImageDataToUpload: Data? = (imageWasChanged && !imageWasRemoved) ? selectedImageData : nil
         let existingImageURL = originalRecipe.imageURL
         
         if imageWasRemoved {
@@ -392,7 +403,7 @@ struct EditRecipeView: View {
             
             _ = try await recipeManager.saveRecipe(
                 recipe: finalRecipe,
-                newImage: newImageToUpload,
+                newImageData: newImageDataToUpload,
                 existingImageURL: existingImageURL,
                 storageManager: storageManager
             )
@@ -554,51 +565,6 @@ struct EditableRecipeImagePicker: View {
 }
 
 // MARK: - Photo Picker Implementation
-
-struct ImagePicker: UIViewControllerRepresentable {
-    @Binding var selectedImage: UIImage?
-    @Binding var imageWasChanged: Bool
-
-    func makeUIViewController(context: Context) -> PHPickerViewController {
-        var configuration = PHPickerConfiguration()
-        configuration.filter = .images
-        configuration.selectionLimit = 1
-        let picker = PHPickerViewController(configuration: configuration)
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ uiViewController: PHPickerViewController, context: Context) {}
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(self)
-    }
-
-    class Coordinator: NSObject, PHPickerViewControllerDelegate {
-        var parent: ImagePicker
-
-        init(_ parent: ImagePicker) {
-            self.parent = parent
-        }
-
-        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-            picker.dismiss(animated: true)
-
-            guard let itemProvider = results.first?.itemProvider, itemProvider.canLoadObject(ofClass: UIImage.self) else {
-                return
-            }
-
-            itemProvider.loadObject(ofClass: UIImage.self) { [weak self] image, error in
-                DispatchQueue.main.async {
-                    if let uiImage = image as? UIImage {
-                        self?.parent.selectedImage = uiImage
-                        self?.parent.imageWasChanged = true
-                    }
-                }
-            }
-        }
-    }
-}
 
 // MARK: - Helpers
 

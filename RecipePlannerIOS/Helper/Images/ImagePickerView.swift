@@ -1,15 +1,10 @@
-//
-//  ImagePickerView.swift
-//  RecipePlannerIOS
-//
-//  Created by Dominika Sieńko on 15/11/2025.
-//
-
 import SwiftUI
 import UIKit
 
 struct ImagePickerView: UIViewControllerRepresentable {
     @Binding var selectedImage: UIImage?
+    @Binding var selectedImageData: Data?
+    @Binding var imageWasChanged: Bool
     @Binding var isPresented: Bool
 
     func makeUIViewController(context: Context) -> UIImagePickerController {
@@ -26,19 +21,35 @@ struct ImagePickerView: UIViewControllerRepresentable {
     }
 
     final class Coordinator: NSObject, UINavigationControllerDelegate, UIImagePickerControllerDelegate {
-        var parent: ImagePickerView
+        private let parent: ImagePickerView
 
         init(_ parent: ImagePickerView) {
             self.parent = parent
         }
 
-        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            if let image = info[.editedImage] as? UIImage {
-                parent.selectedImage = image
-            } else if let image = info[.originalImage] as? UIImage {
-                parent.selectedImage = image
+        func imagePickerController(
+            _ picker: UIImagePickerController,
+            didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+        ) {
+            guard let image = (info[.editedImage] ?? info[.originalImage]) as? UIImage else {
+                parent.isPresented = false
+                return
             }
-            parent.isPresented = false
+
+            Task { @MainActor in
+                defer { parent.isPresented = false }
+                guard let preparedData = try? await UserImageProcessor.prepareJPEGData(
+                    from: image,
+                    maxPixelDimension: 2_048
+                ),
+                let previewImage = UIImage(data: preparedData) else {
+                    return
+                }
+
+                parent.selectedImage = previewImage
+                parent.selectedImageData = preparedData
+                parent.imageWasChanged = true
+            }
         }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
