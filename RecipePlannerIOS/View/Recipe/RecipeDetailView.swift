@@ -21,11 +21,15 @@ struct RecipeDetailView: View {
     @State private var isCalculatingNutrition = false
     @State private var nutritionInfoMessage: LocalizedStringKey?
     @State private var isShowingPlanSheet = false
+    @State private var isTopActionsVisible = true
     
     private let wickedGreen = Color(red: 0.0, green: 0.6, blue: 0.2)
     private let glindaPink = Color(red: 1.0, green: 0.75, blue: 0.8)
     private let darkBackground = Color(red: 0.1, green: 0.1, blue: 0.1)
     private let nutritionCalculator = RecipeNutritionCalculator.shared
+    private let heroImageHeight: CGFloat = 350
+    private let detailCardOverlap: CGFloat = 50
+    private let topActionsHeight: CGFloat = 44
     
     private var currentRecipe: Recipe {
         guard let recipeId = recipe.id else { return recipe }
@@ -76,11 +80,11 @@ struct RecipeDetailView: View {
                         let minY = geo.frame(in: .global).minY
                         let isScrollingDown = minY > safeTopInset
                         
-                        AsyncImageView(urlString: displayedRecipe.imageURL ?? "")
+                        AsyncImageView(urlString: displayedRecipe.imageURL ?? "", maxPixelDimension: 2_048)
                             .scaledToFill()
                             .frame(
                                 width: geo.size.width,
-                                height: 350 + (isScrollingDown ? (minY - safeTopInset) : 0)
+                                height: heroImageHeight + (isScrollingDown ? (minY - safeTopInset) : 0)
                             )
                             .overlay(
                                 LinearGradient(
@@ -91,8 +95,9 @@ struct RecipeDetailView: View {
                             )
                             .clipped()
                             .offset(y: isScrollingDown ? -(minY - safeTopInset) : 0)
+                            .preference(key: RecipeDetailHeroMinYKey.self, value: minY)
                     }
-                    .frame(height: 350)
+                    .frame(height: heroImageHeight)
                     
                     VStack(alignment: .leading, spacing: 20) {
                         Text(displayedRecipe.name)
@@ -196,7 +201,7 @@ struct RecipeDetailView: View {
                     .frame(maxWidth: .infinity)
                     .background(.ultraThinMaterial)
                     .cornerRadius(25, corners: [.topLeft, .topRight])
-                    .padding(.top, -50)
+                    .padding(.top, -detailCardOverlap)
                 }
             }
             .ignoresSafeArea(.container, edges: .top)
@@ -207,6 +212,7 @@ struct RecipeDetailView: View {
                 WickedGlassButton(icon: "chevron.backward", action: {
                     dismiss()
                 })
+                .accessibilityIdentifier("recipe.detail.back")
                 
                 Spacer()
                 
@@ -238,7 +244,19 @@ struct RecipeDetailView: View {
             }
             .padding(.horizontal)
             .padding(.top, safeTopInset + 6)
+            .opacity(isTopActionsVisible ? 1 : 0)
+            .allowsHitTesting(isTopActionsVisible)
+            .accessibilityHidden(!isTopActionsVisible)
             .zIndex(3)
+        }
+        .onPreferenceChange(RecipeDetailHeroMinYKey.self) { heroMinY in
+            let firstDetailRowTop = heroMinY + heroImageHeight - detailCardOverlap
+            let topActionsBottom = safeTopInset + 6 + topActionsHeight
+            let shouldShowActions = firstDetailRowTop > topActionsBottom + 12
+            guard shouldShowActions != isTopActionsVisible else { return }
+            withAnimation(.easeInOut(duration: 0.18)) {
+                isTopActionsVisible = shouldShowActions
+            }
         }
         .onAppear {
             let selectedColor = UIColor(Color(red: 0.0, green: 0.6, blue: 0.2))
@@ -317,6 +335,14 @@ struct RecipeDetailView: View {
                 }
             }
         }
+    }
+}
+
+private struct RecipeDetailHeroMinYKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }
 

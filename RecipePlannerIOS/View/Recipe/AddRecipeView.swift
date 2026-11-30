@@ -93,6 +93,7 @@ struct AddRecipeView: View {
                         autocorrectionType: .default,
                         autocapitalizationType: .words
                     )
+                    .accessibilityIdentifier("recipe.add.name")
                     .listRowBackground(Color.black.opacity(0.2))
                     
                     Picker("Category", selection: $category) {

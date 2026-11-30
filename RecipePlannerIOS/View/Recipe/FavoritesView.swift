@@ -109,7 +109,7 @@ struct FavoriteRecipeRow: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            AsyncImageView(urlString: recipe.imageURL ?? "")
+            AsyncImageView(urlString: recipe.imageURL ?? "", maxPixelDimension: 768)
                 .scaledToFill()
                 .frame(height: 250)
                 .clipped()

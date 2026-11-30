@@ -64,6 +64,11 @@ class RecipeManager {
     }
     
     var userRecipes: [Recipe] = []
+    @ObservationIgnored private var loadedRecipesUserID: String?
+
+    func hasLoadedRecipes(for userID: String) -> Bool {
+        loadedRecipesUserID == userID
+    }
     
     func saveRecipe(
         recipe: Recipe,
@@ -195,6 +200,7 @@ class RecipeManager {
         }
         await MainActor.run {
             self.userRecipes = recipes
+            self.loadedRecipesUserID = userId
         }
     }
     
@@ -437,5 +443,6 @@ class RecipeManager {
 
     func clearLocalData() {
         userRecipes = []
+        loadedRecipesUserID = nil
     }
 }

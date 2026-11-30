@@ -50,8 +50,10 @@ private struct LiquidWaveShape: Shape {
         path.addLine(to: CGPoint(x: 0, y: baseFillHeight))
         
         let width = max(rect.width, 1)
-        for x in stride(from: 0.0, through: width, by: 1.0) {
-            let relativeX = x / width
+        let sampleCount = max(120, min(240, Int((width / 2).rounded(.up))))
+        for sample in 0...sampleCount {
+            let relativeX = Double(sample) / Double(sampleCount)
+            let x = width * CGFloat(relativeX)
             let sine = sin((relativeX * .pi * 2.0 * 1.25) + phase)
             let y = baseFillHeight + adjustedAmplitude * CGFloat(sine)
             path.addLine(to: CGPoint(x: x, y: y))
@@ -77,16 +79,35 @@ private struct WickedCharacterTracker: View {
     
     var body: some View {
         GeometryReader { geometry in
-            if reduceMotion {
-                trackerContent(in: geometry, phase: 0, waveAmplitude: 0)
-            } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
-                    trackerContent(
-                        in: geometry,
-                        phase: context.date.timeIntervalSinceReferenceDate * 2.2,
-                        waveAmplitude: 8
-                    )
+            let fillProgress = clampedProgress(animatedProgress)
+
+            ZStack {
+                characterArtwork(width: geometry.size.width)
+                    .opacity(0.12)
+                    .saturation(0.25)
+
+                if fillProgress > 0 {
+                    if reduceMotion {
+                        liquidFill(
+                            in: geometry,
+                            progress: fillProgress,
+                            phase: 0,
+                            waveAmplitude: 0
+                        )
+                    } else {
+                        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+                            liquidFill(
+                                in: geometry,
+                                progress: fillProgress,
+                                phase: context.date.timeIntervalSinceReferenceDate * 2.2,
+                                waveAmplitude: 8
+                            )
+                        }
+                    }
                 }
+
+                characterArtwork(width: geometry.size.width)
+                    .opacity(0.26)
             }
         }
         .onAppear {
@@ -98,50 +119,41 @@ private struct WickedCharacterTracker: View {
             }
         }
     }
-    
-    private func trackerContent(in geometry: GeometryProxy, phase: Double, waveAmplitude: Double) -> some View {
-        let fillProgress = clampedProgress(animatedProgress)
-        
-        return ZStack {
-            Image(character.assetName)
-                .resizable()
-                .scaledToFit()
-                .frame(width: geometry.size.width)
-                .opacity(0.12)
-                .saturation(0.25)
-            
-            if fillProgress > 0 {
-                ZStack(alignment: .bottom) {
-                    Rectangle()
-                        .fill(liquidColor.opacity(0.96))
-                        .frame(height: geometry.size.height * fillProgress)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                    
-                    LiquidWaveShape(progress: fillProgress, phase: phase, amplitude: waveAmplitude)
-                        .fill(liquidColor)
-                    
-                    LiquidWaveShape(
-                        progress: max(fillProgress - 0.012, 0.0),
-                        phase: phase + (.pi / 1.7),
-                        amplitude: waveAmplitude * 0.62
-                    )
-                    .fill(liquidColor.opacity(0.78))
-                }
-                .mask {
-                    Image(character.assetName)
-                        .resizable()
-                        .scaledToFit()
-                }
-            }
-            
-            Image(character.assetName)
-                .resizable()
-                .scaledToFit()
-                .frame(width: geometry.size.width)
-                .opacity(0.26)
-        }
-        .animation(.easeInOut(duration: 0.65), value: fillProgress)
+
+    private func characterArtwork(width: CGFloat) -> some View {
+        Image(character.assetName)
+            .resizable()
+            .scaledToFit()
+            .frame(width: width)
     }
+
+    private func liquidFill(
+        in geometry: GeometryProxy,
+        progress: Double,
+        phase: Double,
+        waveAmplitude: Double
+    ) -> some View {
+        ZStack(alignment: .bottom) {
+            Rectangle()
+                .fill(liquidColor.opacity(0.96))
+                .frame(height: geometry.size.height * progress)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+
+            LiquidWaveShape(progress: progress, phase: phase, amplitude: waveAmplitude)
+                .fill(liquidColor)
+
+            LiquidWaveShape(
+                progress: max(progress - 0.012, 0.0),
+                phase: phase + (.pi / 1.7),
+                amplitude: waveAmplitude * 0.62
+            )
+            .fill(liquidColor.opacity(0.78))
+        }
+        .mask { characterArtwork(width: geometry.size.width) }
+        .animation(.easeInOut(duration: 0.65), value: progress)
+    }
+
+
 }
 
 private struct WickedBackgroundView: View {

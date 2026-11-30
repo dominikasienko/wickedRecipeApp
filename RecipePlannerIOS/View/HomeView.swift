@@ -19,14 +19,56 @@ struct HomeView: View {
     @State private var searchText: String = ""
     @State private var selectedCategory: String? = nil
     @State private var filteredRecipesList: [Recipe] = []
+    @State private var recipeSearchIndex: [RecipeSearchIndexEntry] = []
 
     @State private var dailyInspirationsList: [Recipe] = []
     @State private var selectionState = RecipeSelectionState()
     @State private var isDeletingSelectedRecipes = false
     @State private var activeRecipeAlert: HomeRecipeAlert?
 
+    private struct RecipeSearchIndexEntry {
+        let recipe: Recipe
+        let searchableFields: [String]
+        let categoryID: String
+    }
+
     var recipesSource: [Recipe] {
         return recipeManager.userRecipes
+    }
+
+    private func rebuildRecipeSearchIndex(from recipes: [Recipe]) {
+        let quantityFormatter = NumberFormatter()
+        quantityFormatter.numberStyle = .decimal
+        quantityFormatter.minimumFractionDigits = 0
+        quantityFormatter.maximumFractionDigits = 2
+        quantityFormatter.locale = locale
+
+        recipeSearchIndex = recipes.map { recipe in
+            let categoryLabel = AppOptionCatalog.displayName(
+                for: recipe.category,
+                in: AppOptionCatalog.recipeCategories,
+                locale: locale
+            )
+            let ingredientText = recipe.ingredients.map { ingredient in
+                let quantity = quantityFormatter.string(from: NSNumber(value: ingredient.quantity))
+                    ?? "\(ingredient.quantity)"
+                return "\(ingredient.name) \(quantity) \(ingredient.unit)"
+            }.joined(separator: " ").lowercased()
+
+            return RecipeSearchIndexEntry(
+                recipe: recipe,
+                searchableFields: [
+                    recipe.name.lowercased(),
+                    recipe.category.lowercased(),
+                    categoryLabel.lowercased(),
+                    ingredientText
+                ],
+                categoryID: AppOptionCatalog.canonicalValue(
+                    for: recipe.category,
+                    in: AppOptionCatalog.recipeCategories
+                )
+            )
+        }
     }
 
     /// Calculates and sets the daily inspiration list (max 5 unique recipes).
@@ -108,9 +150,10 @@ struct HomeView: View {
         }
         .task {
             guard let userId = authManager.user?.uid else { return }
-            if recipeManager.userRecipes.isEmpty {
+            if !recipeManager.hasLoadedRecipes(for: userId) {
                 try? await recipeManager.fetchUserRecipes(userId: userId)
             }
+            rebuildRecipeSearchIndex(from: recipeManager.userRecipes)
             refreshDailyInspirations()
             updateFilteredRecipes()
         }
@@ -145,12 +188,14 @@ struct HomeView: View {
             updateFilteredRecipes()
         }
         .onChange(of: locale.identifier) { _, _ in
+            rebuildRecipeSearchIndex(from: recipesSource)
             updateFilteredRecipes()
         }
         .onChange(of: authManager.user?.uid) { _, _ in
             exitSelectionMode()
         }
         .onChange(of: recipeManager.userRecipes) { _, newRecipes in
+            rebuildRecipeSearchIndex(from: newRecipes)
             refreshDailyInspirations()
             updateFilteredRecipes()
             let currentUserID = authManager.user?.uid
@@ -226,7 +271,7 @@ struct HomeView: View {
                     Group {
                         if let profileImagePath = profileManager.userProfile?.profileImageURL,
                            !profileImagePath.isEmpty {
-                            AsyncImageView(urlString: profileImagePath)
+                            AsyncImageView(urlString: profileImagePath, maxPixelDimension: 160)
                                 .scaledToFill()
                         } else {
                             Image(systemName: "person.crop.circle.fill")
@@ -255,6 +300,8 @@ struct HomeView: View {
                     .foregroundStyle(Color.wickedGreen)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text("Add recipe"))
+            .accessibilityIdentifier("home.addRecipe")
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
@@ -270,48 +317,19 @@ struct HomeView: View {
 // MARK: - Filter logic
 
     private func updateFilteredRecipes() {
-        var recipes = recipesSource
+        let hasQuery = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let query = searchText.lowercased()
+        let category = selectedCategory
 
-        if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let lowercasedSearch = searchText.lowercased()
-            recipes = recipes.filter { recipe in
-                let nameMatch = recipe.name.lowercased().contains(lowercasedSearch)
-                let categoryMatch = [
-                    recipe.category,
-                    AppOptionCatalog.displayName(
-                        for: recipe.category,
-                        in: AppOptionCatalog.recipeCategories,
-                        locale: locale
-                    )
-                ].contains { $0.lowercased().contains(lowercasedSearch) }
-
-                let quantityFormatter = NumberFormatter()
-                quantityFormatter.numberStyle = .decimal
-                quantityFormatter.minimumFractionDigits = 0
-                quantityFormatter.maximumFractionDigits = 2
-                quantityFormatter.locale = locale
-                let ingredientText = recipe.ingredients.map { ingredient in
-                    let qtyText = quantityFormatter.string(from: NSNumber(value: ingredient.quantity)) ?? "\(ingredient.quantity)"
-                    return "\(ingredient.name) \(qtyText) \(ingredient.unit)"
-                }
-                .joined(separator: " ")
-                .lowercased()
-                let ingredientMatch = ingredientText.contains(lowercasedSearch)
-
-                return nameMatch || categoryMatch || ingredientMatch
+        filteredRecipesList = recipeSearchIndex.compactMap { entry in
+            if hasQuery && !entry.searchableFields.contains(where: { $0.contains(query) }) {
+                return nil
             }
-        }
-
-        if let category = selectedCategory {
-            recipes = recipes.filter { recipe in
-                AppOptionCatalog.canonicalValue(
-                    for: recipe.category,
-                    in: AppOptionCatalog.recipeCategories
-                ) == category
+            if let category, entry.categoryID != category {
+                return nil
             }
+            return entry.recipe
         }
-
-        self.filteredRecipesList = recipes
     }
 
     private func beginSelection(for recipe: Recipe) {
@@ -465,6 +483,7 @@ struct SearchFieldView: View {
                 .textInputAutocapitalization(.never)
                 .foregroundStyle(.white)
                 .tint(Color.wickedGreen)
+                .accessibilityIdentifier("home.recipeSearch")
         }
         .padding()
         .background(Color.white.opacity(0.1))
@@ -678,6 +697,7 @@ struct RecipeCard: View {
                     guard canSelect else { return }
                     onBeginSelection()
                 }
+                .accessibilityIdentifier("home.recipeCard.\(recipe.id ?? recipe.name)")
             }
         }
         .buttonStyle(.plain)
@@ -702,7 +722,7 @@ struct RecipeCard: View {
         ZStack(alignment: .bottomLeading) {
             Group {
                 if let imagePath = recipe.imageURL, !imagePath.isEmpty {
-                    AsyncImageView(urlString: imagePath)
+                    AsyncImageView(urlString: imagePath, maxPixelDimension: 768)
                         .scaledToFill()
                 } else {
                     Color.darkBackground.opacity(0.3)
@@ -843,7 +863,7 @@ struct RecipeGridItem: View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
                 if let imagePath = recipe.imageURL, !imagePath.isEmpty {
-                    AsyncImageView(urlString: imagePath)
+                    AsyncImageView(urlString: imagePath, maxPixelDimension: 1_152)
                         .scaledToFill()
                 } else {
                     Color.darkBackground.opacity(0.3)

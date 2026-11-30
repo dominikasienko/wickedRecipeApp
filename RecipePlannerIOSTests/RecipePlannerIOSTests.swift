@@ -6,6 +6,7 @@
 //
 
 import XCTest
+import UIKit
 import FirebaseAuth
 @testable import RecipePlannerIOS
 
@@ -44,6 +45,27 @@ final class RecipePlannerIOSTests: XCTestCase {
             FirebaseAuthFailurePresentation.messageKey(for: unrelatedFailure),
             "The sign-in service returned an error. Please try again."
         )
+    }
+
+    @MainActor
+    func testDownsampledImageRespectsDisplayPixelLimit() async throws {
+        let size = CGSize(width: 2_400, height: 1_200)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        let fullSizeImage = renderer.image { context in
+            UIColor.systemPink.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+        }
+        let sourceData = try XCTUnwrap(fullSizeImage.jpegData(compressionQuality: 0.9))
+
+        let thumbnail = try await UserImageProcessor.downsampledImage(
+            from: sourceData,
+            maxPixelDimension: 768
+        )
+        let cgImage = try XCTUnwrap(thumbnail.cgImage)
+        XCTAssertEqual(cgImage.width, 768)
+        XCTAssertEqual(cgImage.height, 384)
     }
 
     // MARK: - UserProfile Tests

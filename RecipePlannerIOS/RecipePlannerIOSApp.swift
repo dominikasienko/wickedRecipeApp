@@ -4,17 +4,13 @@ import FirebaseAuth
 import FirebaseAppCheck
 
 class AppDelegate: NSObject, UIApplicationDelegate {
-    
-    weak var authManager: AuthManager?
-    
+
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         AppCheck.setAppCheckProviderFactory(WickedRecipeAppCheckProviderFactory())
         FirebaseApp.configure()
         print("Firebase has been successfully configured.")
-        
-        authManager?.setupAuthStateListener()
-        
+
         return true
     }
 }
@@ -32,11 +28,7 @@ struct RecipePlannerIOSApp: App {
     @State private var notificationManager = NotificationManager()
     @AppStorage("appLanguagePreference") private var appLanguagePreferenceRaw: String = "system"
 
-    
-    init() {
-        delegate.authManager = authManager
-    }
-    
+
     private var appLocale: Locale {
         if appLanguagePreferenceRaw == "system" {
             return Locale.autoupdatingCurrent

@@ -77,14 +77,16 @@ struct AppTabView: View {
     
 // MARK: - Main
     var body: some View {
-        GeometryReader { proxy in
-            VStack(spacing: 0) {
-                tabContent
-                customTabBar(bottomInset: proxy.safeAreaInsets.bottom)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ignoresSafeArea(.container, edges: .bottom)
+        VStack(spacing: 0) {
+            tabContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            customTabBar()
+                // Keep navigation fixed behind the software keyboard while
+                // the screen content continues to use native keyboard avoidance.
+                .ignoresSafeArea(.keyboard, edges: .bottom)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(.dark)
         .onAppear {
             waterManager.refreshCurrentDate()
@@ -127,10 +129,8 @@ struct AppTabView: View {
         .accessibilityIdentifier(selectedTab.screenAccessibilityIdentifier)
     }
     
-    private func customTabBar(bottomInset: CGFloat) -> some View {
-        let iconBottomPadding = bottomInset > 0 ? max(bottomInset - 22, 6) : 8
-
-        return VStack(spacing: 0) {
+    private func customTabBar() -> some View {
+        VStack(spacing: 0) {
             Divider()
                 .background(Color.white.opacity(0.2))
 
@@ -141,9 +141,15 @@ struct AppTabView: View {
             .frame(height: 56)
             .accessibilityIdentifier("navigation.bar")
         }
-        .padding(.bottom, iconBottomPadding)
-        .background(.ultraThinMaterial)
-        .background(Color.darkBackground.opacity(0.88))
+        .background {
+            ZStack {
+                Color.darkBackground.opacity(0.88)
+                Rectangle().fill(.ultraThinMaterial)
+            }
+            // Extend only the visual background through the home-indicator area.
+            // The sibling layout reserves the bar's actual height.
+            .ignoresSafeArea(.container, edges: .bottom)
+        }
     }
 
     private func tabItems(showingTitles: Bool) -> some View {

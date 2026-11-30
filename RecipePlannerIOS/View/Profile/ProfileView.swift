@@ -21,7 +21,7 @@ struct ProfileView: View {
     private func ProfileImage(url: String?) -> some View {
         Group {
             if let path = url, !path.isEmpty {
-                AsyncImageView(urlString: path)
+                AsyncImageView(urlString: path, maxPixelDimension: 384)
                     .scaledToFill()
             } else {
                 Image(systemName: "person.circle.fill")

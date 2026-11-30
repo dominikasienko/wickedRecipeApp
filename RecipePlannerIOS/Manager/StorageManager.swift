@@ -75,6 +75,11 @@ class StorageManager {
         return reference
     }
 
+    /// Returns the canonical, owner-validated Storage path used as the local cache key.
+    func imageCacheKey(for storedPathOrURL: String) throws -> String {
+        try reference(for: storedPathOrURL).fullPath
+    }
+
     /// Loads private image bytes through the authenticated Firebase Storage SDK.
     /// Legacy download URLs are resolved to their Storage object and still use this
     /// authenticated read, so the URL's bearer token is not used to fetch the image.
@@ -104,7 +109,7 @@ class StorageManager {
             throw error
         }
         await MainActor.run {
-            AsyncImageMemoryCache.shared.removeImage(for: storedPathOrURL)
+            AsyncImageMemoryCache.shared.removeImage(for: storageRef.fullPath)
         }
     }
 

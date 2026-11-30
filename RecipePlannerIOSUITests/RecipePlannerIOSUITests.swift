@@ -219,6 +219,141 @@ final class RecipePlannerIOSUITests: XCTestCase {
         )
     }
 
+    /// Verifies the root content area stays above the shared bar on every tab.
+    @MainActor
+    func testEveryTabContentAreaEndsAboveCustomTabBar() throws {
+        let tabs: [(identifier: String, name: String, screenIdentifier: String)] = [
+            (RecipePlannerUITestIdentifiers.homeTab, "Home", "screen.home"),
+            (RecipePlannerUITestIdentifiers.favoritesTab, "Favorites", "screen.favorites"),
+            (RecipePlannerUITestIdentifiers.calendarTab, "Calendar", "screen.calendar"),
+            (RecipePlannerUITestIdentifiers.seasonalTab, "Seasonal", "screen.seasonal"),
+            (RecipePlannerUITestIdentifiers.waterTrackerTab, "Water tracker", "screen.waterTracker"),
+            (RecipePlannerUITestIdentifiers.profileTab, "Profile", "screen.profile"),
+            (RecipePlannerUITestIdentifiers.settingsTab, "Settings", "screen.settings")
+        ]
+
+        // Measure against real tab controls instead of relying on wrapper geometry.
+        _ = waitForCustomTab(
+            in: app,
+            identifier: RecipePlannerUITestIdentifiers.homeTab,
+            name: "Home"
+        )
+
+        for tab in tabs {
+            let tabButton = tapCustomTab(in: app, identifier: tab.identifier, name: tab.name)
+
+            let screen = app.descendants(matching: .any)
+                .matching(identifier: tab.screenIdentifier)
+                .firstMatch
+            XCTAssertTrue(screen.waitForExistence(timeout: 10), "The \(tab.name) screen should be available.")
+            XCTAssertLessThanOrEqual(
+                screen.frame.maxY,
+                tabButton.frame.minY + 1,
+                "The \(tab.name) content container must end above the custom tab bar."
+            )
+        }
+    }
+
+    /// Verifies the bottom action in a real recipe detail remains visible above the tab bar.
+    @MainActor
+    func testRecipeDetailBottomActionRemainsAccessibleAboveTabBar() throws {
+        tapCustomTab(in: app, identifier: RecipePlannerUITestIdentifiers.homeTab, name: "Home")
+
+        let recipeCards = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", RecipePlannerUITestIdentifiers.homeRecipeCardPrefix)
+        )
+        let recipeCard = recipeCards.firstMatch
+        XCTAssertTrue(recipeCard.waitForExistence(timeout: 15), "The authenticated test account must have a saved recipe.")
+        for _ in 0..<8 where !recipeCard.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(recipeCard.isHittable, "A saved recipe card should be reachable from Home.")
+        recipeCard.tap()
+
+        let backButton = app.buttons[RecipePlannerUITestIdentifiers.recipeDetailBack]
+        XCTAssertTrue(backButton.waitForExistence(timeout: 10), "The recipe detail screen should open with its navigation controls.")
+        let calculateButton = app.buttons[RecipePlannerUITestIdentifiers.recipeCalculateNutrition]
+        XCTAssertTrue(
+            calculateButton.waitForExistence(timeout: 10),
+            "The test recipe must have no stored nutrition so the screenshot's green action is present."
+        )
+
+        for _ in 0..<12 where !calculateButton.isHittable {
+            app.swipeUp()
+        }
+
+        XCTAssertTrue(calculateButton.isHittable, "The full green nutrition action should be tappable at the end of the detail page.")
+        XCTAssertFalse(backButton.isHittable, "The fixed top controls should leave the content area as it scrolls beneath them.")
+
+        let homeTabButton = app.buttons[RecipePlannerUITestIdentifiers.homeTab]
+        XCTAssertLessThanOrEqual(
+            calculateButton.frame.maxY,
+            homeTabButton.frame.minY,
+            "The green action must be completely above the bottom tab bar."
+        )
+        attachScreenshot(named: "Recipe detail action above custom tab bar")
+    }
+
+    /// Checks that the shared custom bar stays at the same screen position while
+    /// Home search and the recipe form use normal keyboard avoidance.
+    @MainActor
+    func testTabBarRemainsAnchoredDuringSearchAndRecipeEntry() throws {
+        tapCustomTab(
+            in: app,
+            identifier: RecipePlannerUITestIdentifiers.homeTab,
+            name: "Home"
+        )
+
+        let homeTabButton = app.buttons[RecipePlannerUITestIdentifiers.homeTab]
+        XCTAssertTrue(homeTabButton.waitForExistence(timeout: 10), "The Home tab should be visible.")
+        let initialTabButtonFrame = homeTabButton.frame
+        XCTAssertGreaterThan(initialTabButtonFrame.height, 0, "The tab control should have a measurable frame.")
+
+        let searchField = app.textFields[RecipePlannerUITestIdentifiers.homeSearch]
+        XCTAssertTrue(searchField.waitForExistence(timeout: 5), "The Home recipe search field should be available.")
+        searchField.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Focusing search should present the keyboard.")
+        searchField.typeText("pasta")
+        XCTAssertEqual(searchField.value as? String, "pasta", "Search should continue accepting text while the keyboard is visible.")
+        XCTAssertEqual(
+            homeTabButton.frame.minY,
+            initialTabButtonFrame.minY,
+            accuracy: 2,
+            "The tab bar must not move upward when the search keyboard appears."
+        )
+        attachScreenshot(named: "Home search with anchored tab bar")
+
+        let returnKey = app.keyboards.buttons.matching(
+            NSPredicate(format: "label CONTAINS[c] %@", "return")
+        ).firstMatch
+        if returnKey.waitForExistence(timeout: 2) {
+            returnKey.tap()
+        } else {
+            searchField.typeText("\n")
+        }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Submitting the search should dismiss the keyboard.")
+
+        let addRecipeLink = app.descendants(matching: .any)
+            .matching(identifier: RecipePlannerUITestIdentifiers.addRecipeLink)
+            .firstMatch
+        XCTAssertTrue(addRecipeLink.waitForExistence(timeout: 5), "The Add recipe navigation control should be available.")
+        addRecipeLink.tap()
+        XCTAssertTrue(app.navigationBars["Add Recipe"].waitForExistence(timeout: 10), "The recipe form should open.")
+
+        let recipeNameField = app.textFields[RecipePlannerUITestIdentifiers.addRecipeName]
+        XCTAssertTrue(recipeNameField.waitForExistence(timeout: 5), "The recipe name field should be available.")
+        recipeNameField.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Focusing the recipe name should present the keyboard.")
+        recipeNameField.typeText("Keyboard layout check")
+        XCTAssertEqual(
+            homeTabButton.frame.minY,
+            initialTabButtonFrame.minY,
+            accuracy: 2,
+            "The tab bar must stay anchored while entering a recipe."
+        )
+        attachScreenshot(named: "Recipe entry with anchored tab bar")
+    }
+
     /// Symuluje przejście do ekranu dodawania wody i sprawdza interakcję.
     @MainActor
     func testWaterTrackerNavigation() throws {

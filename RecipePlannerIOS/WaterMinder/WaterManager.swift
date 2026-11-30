@@ -17,6 +17,12 @@ enum WaterEntryMutationError: LocalizedError {
     }
 }
 
+private struct WaterTodayEntriesCacheKey: Equatable {
+    let recordsRevision: Int
+    let day: Date
+    let timeZoneIdentifier: String
+}
+
 private struct HydrationAnalyticsCacheKey: Equatable {
     let recordsRevision: Int
     let day: Date
@@ -40,6 +46,7 @@ class WaterManager {
     private let now: () -> Date
     private(set) var analyticsRevision = 0
     @ObservationIgnored private var cachedAnalytics: (key: HydrationAnalyticsCacheKey, value: HydrationAnalyticsSnapshot)?
+    @ObservationIgnored private var cachedTodayEntries: (key: WaterTodayEntriesCacheKey, entries: [WaterEntry])?
     private var hasClearedLocalData = false
     private var pendingEntries: [UUID: PendingEntry] = [:]
 
@@ -47,8 +54,19 @@ class WaterManager {
     var allRecords: [WaterRecord] = []
 
     var todayEntries: [WaterEntry] {
-        WaterIntakeDay.entries(in: allRecords, on: currentDate, calendar: calendar)
+        let key = WaterTodayEntriesCacheKey(
+            recordsRevision: analyticsRevision,
+            day: calendar.startOfDay(for: currentDate),
+            timeZoneIdentifier: calendar.timeZone.identifier
+        )
+        if let cachedTodayEntries, cachedTodayEntries.key == key {
+            return cachedTodayEntries.entries
+        }
+
+        let entries = WaterIntakeDay.entries(in: allRecords, on: currentDate, calendar: calendar)
             .sorted { $0.timestamp > $1.timestamp }
+        cachedTodayEntries = (key, entries)
+        return entries
     }
 
     var todayTotalVolumeMl: Double {
@@ -470,5 +488,6 @@ class WaterManager {
     private func markAnalyticsChanged() {
         analyticsRevision += 1
         cachedAnalytics = nil
+        cachedTodayEntries = nil
     }
 }

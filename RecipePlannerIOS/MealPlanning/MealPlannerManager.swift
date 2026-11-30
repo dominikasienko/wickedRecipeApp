@@ -38,6 +38,7 @@ class MealPlannerManager {
     private var listenerRegistration: ListenerRegistration?
     
     var allMealPlanEntries: [MealPlanEntry] = []
+    private(set) var entriesRevision = 0
     private(set) var listenerError: String?
     
     private let userId: String
@@ -97,6 +98,7 @@ class MealPlannerManager {
             
             DispatchQueue.main.async {
                 self.allMealPlanEntries = sortedEntries
+                self.entriesRevision += 1
                 self.listenerError = didFindInvalidDocuments
                     ? MealPlanMutationError.invalidEntry.localizedDescription
                     : nil

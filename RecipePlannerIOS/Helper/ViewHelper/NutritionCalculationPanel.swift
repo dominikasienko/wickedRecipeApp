@@ -46,6 +46,7 @@ struct NutritionCalculationPanel: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isCalculating || onCalculate == nil)
+                .accessibilityIdentifier("recipe.calculateNutrition")
             }
             
             if let result {

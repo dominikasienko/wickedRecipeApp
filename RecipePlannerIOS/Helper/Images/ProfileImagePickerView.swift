@@ -28,7 +28,7 @@ struct ProfileImagePickerView: View {
                     .resizable().scaledToFill()
                     .frame(width: 100, height: 100).clipShape(Circle())
             } else if let urlString = profileImageURL {
-                AsyncImageView(urlString: urlString)
+                AsyncImageView(urlString: urlString, maxPixelDimension: 384)
                     .scaledToFill()
                     .frame(width: 100, height: 100).clipShape(Circle())
             } else {

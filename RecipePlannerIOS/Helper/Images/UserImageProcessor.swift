@@ -18,9 +18,52 @@ private final class ImageTransferBox: @unchecked Sendable {
     }
 }
 
+private final class CGImageTransferBox: @unchecked Sendable {
+    let image: CGImage
+
+    nonisolated init(_ image: CGImage) {
+        self.image = image
+    }
+}
+
 enum UserImageProcessor {
     static let maximumUploadBytes = 5 * 1024 * 1024
     private static let maximumSourceBytes = 40 * 1024 * 1024
+
+    /// Decodes only the pixels needed for display. ImageIO performs thumbnail
+    /// creation off the main actor, avoiding a full-resolution UIImage decode.
+    @MainActor
+    static func downsampledImage(
+        from sourceData: Data,
+        maxPixelDimension: Int
+    ) async throws -> UIImage {
+        guard !sourceData.isEmpty, sourceData.count <= maximumSourceBytes else {
+            throw UserImageProcessingError.imageTooLarge
+        }
+
+        let pixelLimit = max(64, maxPixelDimension)
+        let imageBox = try await Task.detached(priority: .utility) {
+            guard let source = CGImageSourceCreateWithData(sourceData as CFData, nil) else {
+                throw UserImageProcessingError.invalidImage
+            }
+
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: pixelLimit,
+                kCGImageSourceShouldCacheImmediately: true
+            ]
+            guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(
+                source,
+                0,
+                options as CFDictionary
+            ) else {
+                throw UserImageProcessingError.invalidImage
+            }
+            return CGImageTransferBox(thumbnail)
+        }.value
+        return UIImage(cgImage: imageBox.image)
+    }
 
     /// Encodes an immutable picker image off the main actor, then downsamples it.
     static func prepareJPEGData(

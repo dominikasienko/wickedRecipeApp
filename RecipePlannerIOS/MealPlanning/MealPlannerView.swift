@@ -1046,7 +1046,7 @@ struct MealCard: View {
     private var recipeLabel: some View {
         HStack(spacing: 9) {
             if let imageURL = recipe?.imageURL, !imageURL.isEmpty {
-                AsyncImageView(urlString: imageURL)
+                AsyncImageView(urlString: imageURL, maxPixelDimension: 160)
                     .frame(width: 42, height: 42)
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             } else {
@@ -1136,6 +1136,12 @@ struct AddMealSheet: View {
     @State private var selectedMealType: String
     @State private var recipeSearchText: String = ""
     @State private var activeRecipeFilter: MealRecipeFilter = .all
+    @State private var recipeSearchIndex: [String: String] = [:]
+    @State private var recipesByIDCache: [String: Recipe] = [:]
+    @State private var sortedRecipesCache: [Recipe] = []
+    @State private var favoriteRecipesCache: [Recipe] = []
+    @State private var overallRecentRecipeIDsCache: [String] = []
+    @State private var mealTypeRecentRecipeIDsCache: [String: [String]] = [:]
     @State private var errorMessage: LocalizedStringKey?
     @State private var isSaving = false
     @State private var showingDuplicateConfirmation = false
@@ -1172,57 +1178,30 @@ struct AddMealSheet: View {
         normalized(trimmedSearchText)
     }
 
-    private var recipesById: [String: Recipe] {
-        Dictionary(
-            uniqueKeysWithValues: availableRecipes.compactMap { recipe in
-                guard let id = recipe.id else { return nil }
-                return (id, recipe)
-            }
-        )
-    }
-
-    private var overallRecentRecipeIDs: [String] {
-        recentRecipeIDs(for: nil)
-    }
+    private var overallRecentRecipeIDs: [String] { overallRecentRecipeIDsCache }
 
     private var mealTypeRecentRecipeIDs: [String] {
-        recentRecipeIDs(for: selectedMealType)
+        mealTypeRecentRecipeIDsCache[selectedMealType] ?? []
     }
 
-    private var favoriteRecipes: [Recipe] {
-        sortRecipes(availableRecipes.filter(\.isFavorite))
-    }
+    private var favoriteRecipes: [Recipe] { favoriteRecipesCache }
 
     private var recentRecipes: [Recipe] {
         let ids = mealTypeRecentRecipeIDs.isEmpty ? overallRecentRecipeIDs : mealTypeRecentRecipeIDs
-        return ids.compactMap { recipesById[$0] }
+        return ids.compactMap { recipesByIDCache[$0] }
     }
 
-    private var recommendedRecipes: [Recipe] {
+    private func makeRecommendedRecipes(
+        recentRecipes: [Recipe],
+        favoriteRecipes: [Recipe]
+    ) -> [Recipe] {
         if !recentRecipes.isEmpty {
             return Array(recentRecipes.prefix(6))
         }
-
         if !favoriteRecipes.isEmpty {
             return Array(favoriteRecipes.prefix(6))
         }
-
-        return Array(sortRecipes(availableRecipes).prefix(6))
-    }
-
-    private var filteredRecipes: [Recipe] {
-        let baseRecipes: [Recipe]
-        switch activeRecipeFilter {
-        case .all:
-            baseRecipes = sortRecipes(availableRecipes)
-        case .favorites:
-            baseRecipes = favoriteRecipes
-        case .recent:
-            baseRecipes = recentRecipes
-        }
-
-        guard !normalizedSearchText.isEmpty else { return baseRecipes }
-        return baseRecipes.filter(matchesSearch)
+        return Array(sortedRecipesCache.prefix(6))
     }
 
     private var browseTitle: LocalizedStringKey {
@@ -1241,6 +1220,23 @@ struct AddMealSheet: View {
     }
     
     var body: some View {
+        let recentRecipes = self.recentRecipes
+        let favoriteRecipes = self.favoriteRecipes
+        let recommendedRecipes = makeRecommendedRecipes(
+            recentRecipes: recentRecipes,
+            favoriteRecipes: favoriteRecipes
+        )
+        let recommendedRecipeIDs = Set(recentRecipes.prefix(3).compactMap(\.id))
+        let baseRecipes: [Recipe] = switch activeRecipeFilter {
+        case .all: sortedRecipesCache
+        case .favorites: favoriteRecipes
+        case .recent: recentRecipes
+        }
+        let searchQuery = normalizedSearchText
+        let filteredRecipes = searchQuery.isEmpty
+            ? baseRecipes
+            : baseRecipes.filter { matchesSearch($0, query: searchQuery) }
+
         ZStack {
             Color.darkBackground.ignoresSafeArea()
             
@@ -1391,9 +1387,7 @@ struct AddMealSheet: View {
                                             MealRecipeSelectionRow(
                                                 recipe: recipe,
                                                 isSelected: isSelected(recipe),
-                                                isRecommended: recentRecipes.prefix(3).contains(where: { recent in
-                                                    recent.id == recipe.id
-                                                }),
+                                                isRecommended: recipe.id.map(recommendedRecipeIDs.contains) ?? false,
                                                 onTap: {
                                                     selectRecipe(recipe)
                                                 }
@@ -1512,6 +1506,16 @@ struct AddMealSheet: View {
         .task(id: authManager.user?.uid) {
             await loadRecipes()
         }
+        .onChange(of: recipeManager.userRecipes) { _, recipes in
+            rebuildRecipeSearchIndex(from: recipes)
+            refreshPickerCaches()
+        }
+        .onChange(of: mealPlannerManager.entriesRevision) { _, _ in
+            refreshPickerCaches()
+        }
+        .onChange(of: locale.identifier) { _, _ in
+            rebuildRecipeSearchIndex(from: availableRecipes)
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") { dismiss() }
@@ -1620,8 +1624,12 @@ struct AddMealSheet: View {
         recipeLoadState = .loading
         selectedRecipe = nil
         do {
-            try await recipeManager.fetchUserRecipes(userId: userID)
+            if !recipeManager.hasLoadedRecipes(for: userID) {
+                try await recipeManager.fetchUserRecipes(userId: userID)
+            }
             guard authManager.user?.uid == userID else { return }
+            rebuildRecipeSearchIndex(from: recipeManager.userRecipes)
+            refreshPickerCaches()
             recipeLoadState = .loaded
             if let editingEntry,
                let recipe = recipeManager.userRecipes.first(where: { $0.id == editingEntry.recipeId }) {
@@ -1660,8 +1668,15 @@ struct AddMealSheet: View {
         return recipe.name == selectedRecipe.name && recipe.dateAdded == selectedRecipe.dateAdded
     }
 
-    private func matchesSearch(_ recipe: Recipe) -> Bool {
-        let searchableText = [
+    private func rebuildRecipeSearchIndex(from recipes: [Recipe]) {
+        recipeSearchIndex = Dictionary(uniqueKeysWithValues: recipes.compactMap { recipe in
+            guard let id = recipe.id else { return nil }
+            return (id, searchableText(for: recipe))
+        })
+    }
+
+    private func searchableText(for recipe: Recipe) -> String {
+        [
             recipe.name,
             recipe.category,
             AppOptionCatalog.displayName(
@@ -1671,58 +1686,61 @@ struct AddMealSheet: View {
             ),
             recipe.ingredients.map(\.name).joined(separator: " ")
         ]
-            .map(normalized)
-            .joined(separator: " ")
-
-        return searchableText.contains(normalizedSearchText)
+        .map(normalized)
+        .joined(separator: " ")
     }
 
-    private func recentRecipeIDs(for mealType: String?) -> [String] {
-        let relevantEntries = mealPlannerManager.allMealPlanEntries
-            .filter { entry in
-                mealType == nil || entry.canonicalMealType == mealType
-            }
-            .sorted { lhs, rhs in
-                lhs.date > rhs.date
-            }
-
-        var seen = Set<String>()
-        var result: [String] = []
-
-        for entry in relevantEntries {
-            guard !entry.recipeId.isEmpty else { continue }
-            guard seen.insert(entry.recipeId).inserted else { continue }
-            result.append(entry.recipeId)
-        }
-
-        return result
+    private func matchesSearch(_ recipe: Recipe, query: String) -> Bool {
+        let searchableText = recipe.id.flatMap { recipeSearchIndex[$0] }
+            ?? searchableText(for: recipe)
+        return searchableText.contains(query)
     }
 
-    private func sortRecipes(_ recipes: [Recipe]) -> [Recipe] {
-        let overallRecentRanks = Dictionary(
-            uniqueKeysWithValues: overallRecentRecipeIDs.enumerated().map { index, recipeID in
-                (recipeID, index)
+    private func refreshPickerCaches() {
+        let recipes = availableRecipes
+        let recipesByID: [String: Recipe] = Dictionary(
+            uniqueKeysWithValues: recipes.compactMap { recipe in
+                guard let id = recipe.id else { return nil }
+                return (id, recipe)
             }
         )
 
-        return recipes.sorted { lhs, rhs in
+        var overallIDs: [String] = []
+        var seenOverall = Set<String>()
+        var mealTypeIDs: [String: [String]] = [:]
+        var seenByMealType: [String: Set<String>] = [:]
+        let entries = mealPlannerManager.allMealPlanEntries.sorted { $0.date > $1.date }
+        for entry in entries where !entry.recipeId.isEmpty {
+            if seenOverall.insert(entry.recipeId).inserted {
+                overallIDs.append(entry.recipeId)
+            }
+            let mealType = entry.canonicalMealType
+            if seenByMealType[mealType, default: []].insert(entry.recipeId).inserted {
+                mealTypeIDs[mealType, default: []].append(entry.recipeId)
+            }
+        }
+
+        let recentRanks = Dictionary(
+            uniqueKeysWithValues: overallIDs.enumerated().map { ($0.element, $0.offset) }
+        )
+        let sortedRecipes = recipes.sorted { lhs, rhs in
             if lhs.isFavorite != rhs.isFavorite {
                 return lhs.isFavorite && !rhs.isFavorite
             }
-
-            let lhsRecentRank = lhs.id.flatMap { overallRecentRanks[$0] } ?? Int.max
-            let rhsRecentRank = rhs.id.flatMap { overallRecentRanks[$0] } ?? Int.max
-            if lhsRecentRank != rhsRecentRank {
-                return lhsRecentRank < rhsRecentRank
-            }
-
-            if lhs.dateAdded != rhs.dateAdded {
-                return lhs.dateAdded > rhs.dateAdded
-            }
-
+            let lhsRank = lhs.id.flatMap { recentRanks[$0] } ?? Int.max
+            let rhsRank = rhs.id.flatMap { recentRanks[$0] } ?? Int.max
+            if lhsRank != rhsRank { return lhsRank < rhsRank }
+            if lhs.dateAdded != rhs.dateAdded { return lhs.dateAdded > rhs.dateAdded }
             return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
         }
+
+        recipesByIDCache = recipesByID
+        overallRecentRecipeIDsCache = overallIDs
+        mealTypeRecentRecipeIDsCache = mealTypeIDs
+        sortedRecipesCache = sortedRecipes
+        favoriteRecipesCache = sortedRecipes.filter(\.isFavorite)
     }
+
 
     private func normalized(_ value: String) -> String {
         value
@@ -1895,7 +1913,7 @@ private struct MealRecipeSelectionRow: View {
                         .frame(width: 44, height: 44)
 
                     if let imagePath = recipe.imageURL, !imagePath.isEmpty {
-                        AsyncImageView(urlString: imagePath)
+                        AsyncImageView(urlString: imagePath, maxPixelDimension: 160)
                             .scaledToFill()
                             .frame(width: 44, height: 44)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
