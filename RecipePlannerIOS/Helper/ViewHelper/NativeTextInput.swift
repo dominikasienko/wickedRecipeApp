@@ -1,6 +1,47 @@
 import SwiftUI
 import UIKit
 
+/// Adds a dismissal action for keyboards without a Return key and lets the
+/// enclosing form dismiss the keyboard as the user scrolls.
+struct KeyboardEditingControls: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") {
+                        dismissEditingKeyboard()
+                    }
+                    .accessibilityIdentifier("keyboard.dismiss")
+                }
+            }
+    }
+}
+
+extension View {
+    func keyboardEditingControls() -> some View {
+        modifier(KeyboardEditingControls())
+    }
+}
+
+func dismissEditingKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
+private func makeKeyboardDismissToolbar() -> UIToolbar {
+    let toolbar = UIToolbar()
+    toolbar.items = [
+        UIBarButtonItem(systemItem: .flexibleSpace),
+        UIBarButtonItem(
+            title: String(localized: "Done"), style: .plain, target: nil,
+            action: #selector(UIResponder.resignFirstResponder)
+        )
+    ]
+    toolbar.sizeToFit()
+    return toolbar
+}
+
 struct NativeTextField: UIViewRepresentable {
     @Binding var text: String
     let placeholder: String
@@ -15,6 +56,7 @@ struct NativeTextField: UIViewRepresentable {
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField(frame: .zero)
         textField.delegate = context.coordinator
+        textField.inputAccessoryView = makeKeyboardDismissToolbar()
         textField.text = text
         textField.textColor = textColor
         textField.tintColor = .systemGreen
@@ -79,6 +121,11 @@ struct NativeTextField: UIViewRepresentable {
             text = sender.text ?? ""
         }
 
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            textField.resignFirstResponder()
+            return true
+        }
+
         func textFieldDidEndEditing(_ textField: UITextField) {
             text = textField.text ?? ""
         }
@@ -95,6 +142,7 @@ struct NativeTextView: UIViewRepresentable {
     func makeUIView(context: Context) -> UITextView {
         let textView = UITextView(frame: .zero)
         textView.delegate = context.coordinator
+        textView.inputAccessoryView = makeKeyboardDismissToolbar()
         textView.text = text
         textView.textColor = textColor
         textView.font = font
@@ -102,10 +150,16 @@ struct NativeTextView: UIViewRepresentable {
         textView.tintColor = .systemGreen
         textView.autocorrectionType = autocorrectionType
         textView.autocapitalizationType = autocapitalizationType
-        textView.isScrollEnabled = true
+        textView.isScrollEnabled = false
         textView.textContainerInset = UIEdgeInsets(top: 8, left: 2, bottom: 8, right: 2)
         textView.textContainer.lineFragmentPadding = 0
         return textView
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width > 0 else { return nil }
+        let size = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: width, height: size.height)
     }
 
     func updateUIView(_ uiView: UITextView, context: Context) {

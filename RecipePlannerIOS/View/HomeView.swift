@@ -147,6 +147,7 @@ struct HomeView: View {
                 activeTopBar
             }
             .wickedReadableWidth(1_200)
+            .keyboardEditingControls()
         }
         .task {
             guard let userId = authManager.user?.uid else { return }
@@ -477,10 +478,16 @@ struct SearchFieldView: View {
 
     var body: some View {
         HStack {
-            Image(systemName: "magnifyingglass").foregroundStyle(Color.glindaPink.opacity(0.8))
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(Color.glindaPink.opacity(0.8))
+                .onTapGesture(perform: dismissEditingKeyboard)
 
             TextField(AppLocalization.key( "Search by name or ingredients..."), text: $searchText)
                 .textInputAutocapitalization(.never)
+                .submitLabel(.search)
+                .onSubmit {
+                    dismissEditingKeyboard()
+                }
                 .foregroundStyle(.white)
                 .tint(Color.wickedGreen)
                 .accessibilityIdentifier("home.recipeSearch")

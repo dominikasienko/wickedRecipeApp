@@ -80,6 +80,7 @@ struct ExerciseHydrationCalculatorView: View {
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
             }
+            .keyboardEditingControls()
             .background(Color.darkBackground.ignoresSafeArea())
             .navigationTitle(AppLocalization.key("Exercise recovery estimate"))
             .navigationBarTitleDisplayMode(.inline)

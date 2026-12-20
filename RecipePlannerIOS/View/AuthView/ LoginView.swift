@@ -14,6 +14,7 @@ struct LoginView: View {
         case password
     }
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(AuthManager.self) private var authManager
 
     @State private var email = ""
@@ -34,15 +35,18 @@ struct LoginView: View {
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 18) {
-                        header
+                        if verticalSizeClass != .compact || focusedField == nil {
+                            header
+                                .onTapGesture(perform: dismissEditingKeyboard)
+                        }
                         card
                     }
-                    .frame(maxWidth: 520)
+                    .frame(maxWidth: verticalSizeClass == .compact ? 900 : 520)
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 20)
-                    .padding(.vertical, 28)
+                    .padding(.vertical, verticalSizeClass == .compact ? 8 : 28)
                 }
-                .scrollDismissesKeyboard(.interactively)
+                .keyboardEditingControls()
             }
             .navigationBarHidden(true)
             .sheet(isPresented: $showRegister) {
@@ -101,29 +105,7 @@ struct LoginView: View {
 
     private var card: some View {
         VStack(spacing: 16) {
-            loginField(icon: "envelope.fill") {
-                TextField(AppLocalization.key( "Email"), text: $email)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.emailAddress)
-                    .autocorrectionDisabled()
-                    .submitLabel(.next)
-                    .focused($focusedField, equals: .email)
-                    .onSubmit {
-                        focusedField = .password
-                    }
-                    .foregroundStyle(.white)
-                    .accessibilityIdentifier("auth.email")
-            }
-
-            loginField(icon: "lock.fill") {
-                SecureField(AppLocalization.key( "Password"), text: $password)
-                    .textInputAutocapitalization(.never)
-                    .submitLabel(.go)
-                    .focused($focusedField, equals: .password)
-                    .onSubmit(login)
-                    .foregroundStyle(.white)
-                    .accessibilityIdentifier("auth.password")
-            }
+            loginControls
 
             if let errorMessage {
                 Text(errorMessage)
@@ -132,19 +114,6 @@ struct LoginView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 4)
             }
-
-            Button(action: login) {
-                Text(AppLocalization.key( "Log in"))
-                    .font(.headline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .foregroundStyle(Color.darkBackground)
-                    .background(Color.wickedGreen)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(isSocialAuthInProgress)
-            .keyboardShortcut(.defaultAction)
-            .accessibilityIdentifier("auth.login")
 
             HStack(spacing: 12) {
                 Rectangle().fill(Color.white.opacity(0.2)).frame(height: 1)
@@ -202,6 +171,51 @@ struct LoginView: View {
         .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
     }
 
+    private var loginControls: some View {
+        let layout = verticalSizeClass == .compact
+            ? AnyLayout(HStackLayout(spacing: 12))
+            : AnyLayout(VStackLayout(spacing: 16))
+        return layout {
+            loginField(icon: "envelope.fill") {
+                TextField(AppLocalization.key( "Email"), text: $email)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.emailAddress)
+                    .autocorrectionDisabled()
+                    .submitLabel(.next)
+                    .focused($focusedField, equals: .email)
+                    .onSubmit {
+                        focusedField = .password
+                    }
+                    .foregroundStyle(.white)
+                    .accessibilityIdentifier("auth.email")
+            }
+
+            loginField(icon: "lock.fill") {
+                SecureField(AppLocalization.key( "Password"), text: $password)
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.go)
+                    .focused($focusedField, equals: .password)
+                    .onSubmit(login)
+                    .foregroundStyle(.white)
+                    .accessibilityIdentifier("auth.password")
+            }
+
+            Button(action: login) {
+                Text(AppLocalization.key( "Log in"))
+                    .font(.headline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: verticalSizeClass == .compact ? 44 : 52)
+                    .foregroundStyle(Color.darkBackground)
+                    .background(Color.wickedGreen)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(isSocialAuthInProgress)
+            .keyboardShortcut(.defaultAction)
+            .accessibilityIdentifier("auth.login")
+
+        }
+    }
+
     private func loginField<Content: View>(
         icon: String,
         @ViewBuilder content: () -> Content
@@ -215,7 +229,7 @@ struct LoginView: View {
             content()
         }
         .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, minHeight: 50)
+        .frame(maxWidth: .infinity, minHeight: verticalSizeClass == .compact ? 44 : 50)
         .background(Color.white.opacity(0.10))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(

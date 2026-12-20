@@ -789,6 +789,7 @@ private struct WaterEntryEditorSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.darkBackground)
+            .keyboardEditingControls()
             .navigationTitle("Edit drink record")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

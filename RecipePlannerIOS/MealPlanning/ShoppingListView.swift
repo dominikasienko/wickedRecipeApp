@@ -393,6 +393,7 @@ struct ShoppingListItemEditorSheet: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
+                .keyboardEditingControls()
             }
             .navigationTitle(item == nil ? "Add product" : "Edit product")
             .navigationBarTitleDisplayMode(.inline)

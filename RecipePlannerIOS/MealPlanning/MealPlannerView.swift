@@ -1474,6 +1474,7 @@ struct AddMealSheet: View {
                     }
                     .padding()
                 }
+                .keyboardEditingControls()
                 
                 Spacer()
                 
@@ -1757,6 +1758,7 @@ private struct MealRecipeSearchField: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Color.glindaPink)
+                .onTapGesture(perform: dismissEditingKeyboard)
 
             NativeTextField(
                 text: $searchText,

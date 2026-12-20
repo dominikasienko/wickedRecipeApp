@@ -164,6 +164,7 @@ struct AddRecipeView: View {
             .scrollContentBackground(.hidden)
             .listStyle(.grouped)
             .wickedReadableWidth(900)
+            .keyboardEditingControls()
             
         }
         .navigationTitle("Add Recipe")

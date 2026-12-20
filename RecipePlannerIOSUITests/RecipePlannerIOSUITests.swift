@@ -294,10 +294,9 @@ final class RecipePlannerIOSUITests: XCTestCase {
         attachScreenshot(named: "Recipe detail action above custom tab bar")
     }
 
-    /// Checks that the shared custom bar stays at the same screen position while
-    /// Home search and the recipe form use normal keyboard avoidance.
+    /// Checks that navigation returns after editing and leaves room for the keyboard.
     @MainActor
-    func testTabBarRemainsAnchoredDuringSearchAndRecipeEntry() throws {
+    func testTabBarReturnsAfterSearchAndRecipeEntry() throws {
         tapCustomTab(
             in: app,
             identifier: RecipePlannerUITestIdentifiers.homeTab,
@@ -306,8 +305,7 @@ final class RecipePlannerIOSUITests: XCTestCase {
 
         let homeTabButton = app.buttons[RecipePlannerUITestIdentifiers.homeTab]
         XCTAssertTrue(homeTabButton.waitForExistence(timeout: 10), "The Home tab should be visible.")
-        let initialTabButtonFrame = homeTabButton.frame
-        XCTAssertGreaterThan(initialTabButtonFrame.height, 0, "The tab control should have a measurable frame.")
+        XCTAssertGreaterThan(homeTabButton.frame.height, 0, "The tab control should have a measurable frame.")
 
         let searchField = app.textFields[RecipePlannerUITestIdentifiers.homeSearch]
         XCTAssertTrue(searchField.waitForExistence(timeout: 5), "The Home recipe search field should be available.")
@@ -315,13 +313,8 @@ final class RecipePlannerIOSUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Focusing search should present the keyboard.")
         searchField.typeText("pasta")
         XCTAssertEqual(searchField.value as? String, "pasta", "Search should continue accepting text while the keyboard is visible.")
-        XCTAssertEqual(
-            homeTabButton.frame.minY,
-            initialTabButtonFrame.minY,
-            accuracy: 2,
-            "The tab bar must not move upward when the search keyboard appears."
-        )
-        attachScreenshot(named: "Home search with anchored tab bar")
+        XCTAssertTrue(homeTabButton.waitForNonExistence(timeout: 5), "Navigation should leave room for the search keyboard.")
+        attachScreenshot(named: "Home search with keyboard")
 
         let returnKey = app.keyboards.buttons.matching(
             NSPredicate(format: "label CONTAINS[c] %@", "return")
@@ -332,6 +325,7 @@ final class RecipePlannerIOSUITests: XCTestCase {
             searchField.typeText("\n")
         }
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Submitting the search should dismiss the keyboard.")
+        XCTAssertTrue(homeTabButton.waitForExistence(timeout: 5), "Navigation should return after search.")
 
         let addRecipeLink = app.descendants(matching: .any)
             .matching(identifier: RecipePlannerUITestIdentifiers.addRecipeLink)
@@ -345,13 +339,9 @@ final class RecipePlannerIOSUITests: XCTestCase {
         recipeNameField.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "Focusing the recipe name should present the keyboard.")
         recipeNameField.typeText("Keyboard layout check")
-        XCTAssertEqual(
-            homeTabButton.frame.minY,
-            initialTabButtonFrame.minY,
-            accuracy: 2,
-            "The tab bar must stay anchored while entering a recipe."
-        )
-        attachScreenshot(named: "Recipe entry with anchored tab bar")
+        XCTAssertEqual(recipeNameField.value as? String, "Keyboard layout check")
+        XCTAssertTrue(homeTabButton.waitForNonExistence(timeout: 5), "Navigation should leave room for recipe entry.")
+        attachScreenshot(named: "Recipe entry with keyboard")
     }
 
     /// Symuluje przejście do ekranu dodawania wody i sprawdza interakcję.
@@ -392,6 +382,23 @@ final class RecipePlannerIOSUITests: XCTestCase {
             app.navigationBars["Settings"].waitForExistence(timeout: 10),
             "The settings screen should appear after selecting Settings."
         )
+    }
+
+    @MainActor
+    func testLoginKeyboardDismissalPreservesInput() throws {
+        let emailField = app.textFields[RecipePlannerUITestIdentifiers.emailField]
+        let passwordField = app.secureTextFields[RecipePlannerUITestIdentifiers.passwordField]
+        XCTAssertTrue(emailField.waitForExistence(timeout: 10), "The login form should load.")
+        emailField.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        emailField.typeText("keyboard@example.invalid")
+        passwordField.tap()
+        XCTAssertEqual(emailField.value as? String, "keyboard@example.invalid")
+        let done = app.buttons["keyboard.dismiss"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "The keyboard dismissal control should be available.")
+        done.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Done should dismiss the keyboard.")
+        XCTAssertEqual(emailField.value as? String, "keyboard@example.invalid", "Dismissal should preserve entered text.")
     }
 
     /// Verifies the unauthenticated form remains available in portrait and a short landscape viewport.

@@ -115,6 +115,7 @@ struct ProfileEditView: View {
                 }
             }
             .wickedReadableWidth(760)
+            .keyboardEditingControls()
             .navigationTitle("Edit profile")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

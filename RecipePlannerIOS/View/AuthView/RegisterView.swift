@@ -57,6 +57,7 @@ struct RegisterView: View {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 18) {
                         header
+                            .onTapGesture(perform: dismissEditingKeyboard)
 
                         if let errorMessage {
                             Text(errorMessage)
@@ -101,6 +102,7 @@ struct RegisterView: View {
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
                 }
+                .keyboardEditingControls()
 
                 Button {
                     dismiss()

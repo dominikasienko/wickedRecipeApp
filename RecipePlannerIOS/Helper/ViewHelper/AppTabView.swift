@@ -74,6 +74,7 @@ struct AppTabView: View {
     @Environment(\.scenePhase) private var scenePhase
     
     @State private var selectedTab: TabItem = .home
+    @State private var keyboardIsVisible = false
     
 // MARK: - Main
     var body: some View {
@@ -81,13 +82,18 @@ struct AppTabView: View {
             tabContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            customTabBar()
-                // Keep navigation fixed behind the software keyboard while
-                // the screen content continues to use native keyboard avoidance.
-                .ignoresSafeArea(.keyboard, edges: .bottom)
+            if !keyboardIsVisible {
+                customTabBar()
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(.dark)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardIsVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardIsVisible = false
+        }
         .onAppear {
             waterManager.refreshCurrentDate()
         }

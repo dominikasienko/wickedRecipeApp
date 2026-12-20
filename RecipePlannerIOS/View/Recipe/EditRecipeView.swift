@@ -263,6 +263,7 @@ struct EditRecipeView: View {
             .scrollContentBackground(.hidden)
             .listStyle(.grouped)
             .wickedReadableWidth(900)
+            .keyboardEditingControls()
         }
         .navigationTitle("Edit Recipe")
         .navigationBarTitleDisplayMode(.inline)
