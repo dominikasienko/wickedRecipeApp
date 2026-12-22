@@ -8,6 +8,7 @@
 import XCTest
 import UIKit
 import FirebaseAuth
+import FirebaseFirestore
 @testable import RecipePlannerIOS
 
 final class RecipePlannerIOSTests: XCTestCase {
@@ -1079,6 +1080,210 @@ final class RecipePlannerIOSTests: XCTestCase {
 
         let result = MealPlanningCalendar.entries([inside, sunday, outside], in: range, calendar: calendar)
         XCTAssertEqual(Set(result.compactMap(\.id)), ["inside", "last-day"])
+    }
+
+    func testDailyNutritionSummaryUsesPlannedServingsForEveryEntry() throws {
+        let total = NutritionValues(calories: 2000, carbohydrates: 240, fat: 80, protein: 100)
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        var recipes: [String: Recipe] = [:]
+        for yield in [2, 3, 4, 6] {
+            let id = "recipe-\(yield)"
+            var recipe = makeMealRecipe(
+                id: id, name: "Soup", servings: yield,
+                ingredients: [Ingredient(name: "carrot", quantity: 400, unit: "g")]
+            )
+            recipe.nutrition = NutritionCalculationResult(
+                perServing: total.scaled(by: 1 / Double(yield)), servings: yield,
+                matchedIngredients: 1, totalIngredients: 1, missingIngredients: []
+            ).toStoredNutrition()
+            recipes[id] = recipe
+        }
+
+        for count in [1, 2, 4] {
+            let entry = makePlannedMeal(id: "meal", recipeID: "recipe-4", date: date, servings: count)
+            let summary = DailyNutritionSummaryModel.make(for: [entry], recipesById: recipes, target: nil)
+            XCTAssertEqual(summary.consumed.calories, 500 * Double(count), accuracy: 0.000_001)
+            XCTAssertEqual(summary.consumed.protein, 25 * Double(count), accuracy: 0.000_001)
+            XCTAssertEqual(summary.consumed.carbohydrates, 60 * Double(count), accuracy: 0.000_001)
+            XCTAssertEqual(summary.consumed.fat, 20 * Double(count), accuracy: 0.000_001)
+        }
+
+        let entries = [
+            makePlannedMeal(id: "a", recipeID: "recipe-2", date: date, servings: 1, mealType: "breakfast"),
+            makePlannedMeal(id: "b", recipeID: "recipe-3", date: date, servings: 2, mealType: "lunch"),
+            makePlannedMeal(id: "c", recipeID: "recipe-4", date: date, servings: 1, mealType: "dinner"),
+            makePlannedMeal(id: "d", recipeID: "recipe-6", date: date, servings: 3, mealType: "snack"),
+            makePlannedMeal(id: "e", recipeID: "recipe-4", date: date, servings: 1, mealType: "snack")
+        ]
+        let summary = DailyNutritionSummaryModel.make(for: entries, recipesById: recipes, target: nil)
+        let factor = 1.0 / 2 + 2.0 / 3 + 1.0 / 4 + 3.0 / 6 + 1.0 / 4
+        XCTAssertEqual(summary.consumed.calories, 2000 * factor, accuracy: 0.000_001)
+        XCTAssertEqual(summary.consumed.protein, 100 * factor, accuracy: 0.000_001)
+        XCTAssertEqual(summary.consumed.carbohydrates, 240 * factor, accuracy: 0.000_001)
+        XCTAssertEqual(summary.consumed.fat, 80 * factor, accuracy: 0.000_001)
+        XCTAssertEqual(summary.skippedEntries, 0)
+        XCTAssertEqual(recipes["recipe-4"]?.servings, 4)
+        XCTAssertEqual(recipes["recipe-4"]?.ingredients.first?.quantity, 400)
+        XCTAssertEqual(recipes["recipe-4"]?.nutrition?.caloriesPerServing, 500)
+    }
+
+    @MainActor
+    func testDailyNutritionSummaryRejectsStaleYieldAndKeepsReloadedQuantities() throws {
+        var recipe = makeMealRecipe(id: "recipe", name: "Soup", servings: 4, ingredients: [])
+        recipe.nutrition = RecipeNutrition(
+            caloriesPerServing: 500, carbohydratesPerServing: 60, fatPerServing: 20,
+            proteinPerServing: 25, servings: 4, matchedIngredients: 1, totalIngredients: 1,
+            missingIngredients: [], calculatedAt: Date()
+        )
+        let reference = Firestore.firestore().collection("users").document("test-user")
+            .collection("mealPlan").document("meal")
+        var entry = makePlannedMeal(id: "meal", recipeID: "recipe", date: Date(), servings: 2)
+        let data = try Firestore.Encoder().encode(entry)
+        entry = try Firestore.Decoder().decode(MealPlanEntry.self, from: data, in: reference)
+        let restored = DailyNutritionSummaryModel.make(for: [entry], recipesById: ["recipe": recipe], target: nil)
+        XCTAssertEqual(restored.consumed.calories, 1000)
+        XCTAssertEqual(restored.consumed.protein, 50)
+
+        recipe.servings = 6
+        let stale = DailyNutritionSummaryModel.make(for: [entry], recipesById: ["recipe": recipe], target: nil)
+        XCTAssertEqual(stale.outdatedNutritionEntries, 1)
+        XCTAssertEqual(stale.consumed.calories, 0)
+        XCTAssertEqual(recipe.nutrition?.caloriesPerServing, 500)
+    }
+
+    @MainActor
+    func testScreenshotRecipesScaleLegacyWholeRecipeNutritionByYield() throws {
+        var cake = makeMealRecipe(
+            id: "cake", name: "Old Fashioned Caramel Apple Butter Cake with Chocolate Frosting",
+            servings: 12, ingredients: []
+        )
+        cake.nutrition = RecipeNutrition(
+            caloriesPerServing: 476.450857198915,
+            carbohydratesPerServing: 64.35112391739113,
+            fatPerServing: 19.587753327900664,
+            proteinPerServing: 15.167150359511734,
+            servings: 12,
+            matchedIngredients: 19,
+            totalIngredients: 19,
+            missingIngredients: [],
+            calculatedAt: Date(),
+            referenceBasis: nil
+        )
+
+        var bigos = makeMealRecipe(
+            id: "bigos", name: "Vegan Sauerkraut Bigos", servings: 6, ingredients: []
+        )
+        bigos.nutrition = RecipeNutrition(
+            caloriesPerServing: 3773.27191664666,
+            carbohydratesPerServing: 340.8284707387981,
+            fatPerServing: 241.1532402058488,
+            proteinPerServing: 84.84835679689488,
+            servings: 6,
+            matchedIngredients: 27,
+            totalIngredients: 27,
+            missingIngredients: [],
+            calculatedAt: Date(),
+            referenceBasis: nil
+        )
+
+        let calendar = Calendar(identifier: .gregorian)
+        let date = try XCTUnwrap(calendar.date(from: DateComponents(
+            timeZone: TimeZone(secondsFromGMT: 0), year: 2026, month: 12, day: 23
+        )))
+        let entries = [
+            makePlannedMeal(id: "cake-meal", recipeID: "cake", date: date, servings: 1, mealType: "breakfast"),
+            makePlannedMeal(id: "bigos-meal", recipeID: "bigos", date: date, servings: 1, mealType: "lunch")
+        ]
+        let cakeReference = Firestore.firestore().collection("recipes").document("cake")
+        let bigosReference = Firestore.firestore().collection("recipes").document("bigos")
+        let cakeData = try Firestore.Encoder().encode(try XCTUnwrap(cake.nutrition))
+        let bigosData = try Firestore.Encoder().encode(try XCTUnwrap(bigos.nutrition))
+        cake.nutrition = try Firestore.Decoder().decode(RecipeNutrition.self, from: cakeData, in: cakeReference)
+        bigos.nutrition = try Firestore.Decoder().decode(RecipeNutrition.self, from: bigosData, in: bigosReference)
+        let summary = DailyNutritionSummaryModel.make(
+            for: entries, recipesById: ["cake": cake, "bigos": bigos], target: nil
+        )
+
+        XCTAssertEqual(entries.map(\.plannedServings), [1, 1])
+        XCTAssertEqual(summary.consumed.calories, 668.582890874353, accuracy: 0.000_001)
+        XCTAssertEqual(summary.consumed.protein, 15.405321996108459, accuracy: 0.000_001)
+        XCTAssertEqual(summary.consumed.carbohydrates, 62.167338782915614, accuracy: 0.000_001)
+        XCTAssertEqual(summary.consumed.fat, 41.824519478299855, accuracy: 0.000_001)
+        XCTAssertEqual(summary.skippedEntries, 0)
+        XCTAssertEqual(cake.servings, 12)
+        XCTAssertEqual(bigos.servings, 6)
+        XCTAssertNil(cake.nutrition?.referenceBasis)
+        XCTAssertNil(bigos.nutrition?.referenceBasis)
+    }
+
+    func testNewMealAssignmentsDefaultToOneRegardlessOfYieldAndCategory() throws {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let categories = ["breakfast", "lunch", "dinner", "snack"]
+        for yield in [2, 4, 6, 8] {
+            let recipe = makeMealRecipe(
+                id: "recipe-\(yield)", name: "Soup", servings: yield,
+                ingredients: [Ingredient(name: "carrot", quantity: 400, unit: "g")]
+            )
+            let original = recipe
+            for category in categories {
+                let first = try MealPlannerManager.makeEntry(
+                    recipe: recipe, userID: "test-user", date: date, mealType: category
+                )
+                let second = try MealPlannerManager.makeEntry(
+                    recipe: recipe, userID: "test-user", date: date, mealType: category
+                )
+                XCTAssertEqual(first.plannedServings, 1)
+                XCTAssertEqual(second.plannedServings, 1)
+                XCTAssertNil(first.id)
+                XCTAssertNil(second.id)
+                XCTAssertEqual(first.mealType, category)
+            }
+            XCTAssertEqual(recipe.servings, original.servings)
+            XCTAssertEqual(recipe.ingredients, original.ingredients)
+            XCTAssertEqual(recipe.nutrition, original.nutrition)
+        }
+    }
+
+    @MainActor
+    func testPlannedServingsScaleStoredPerServingNutritionAndRoundTrip() throws {
+        let total = NutritionValues(calories: 1200, carbohydrates: 160, fat: 40, protein: 80)
+        let nutrition = NutritionCalculationResult(
+            perServing: total.scaled(by: 0.25), servings: 4,
+            matchedIngredients: 1, totalIngredients: 1, missingIngredients: []
+        ).toStoredNutrition()
+        var recipe = makeMealRecipe(
+            id: "recipe", name: "Soup", servings: 4,
+            ingredients: [Ingredient(name: "carrot", quantity: 400, unit: "g")]
+        )
+        recipe.nutrition = nutrition
+        var entry = try MealPlannerManager.makeEntry(
+            recipe: recipe, userID: "test-user", date: Date(), mealType: "lunch"
+        )
+        var consumed = ConsumedNutritionTotals.zero
+        consumed.add(nutrition: nutrition, servings: entry.plannedServings, recipeYield: recipe.servings)
+        XCTAssertEqual(consumed.calories, 300, accuracy: 0.000_001)
+        XCTAssertEqual(consumed.carbohydrates, 40, accuracy: 0.000_001)
+        XCTAssertEqual(consumed.fat, 10, accuracy: 0.000_001)
+        XCTAssertEqual(consumed.protein, 20, accuracy: 0.000_001)
+
+        let reference = Firestore.firestore().collection("users").document("test-user")
+            .collection("mealPlan").document("test-meal")
+        let data = try Firestore.Encoder().encode(entry)
+        let restored = try Firestore.Decoder().decode(MealPlanEntry.self, from: data, in: reference)
+        XCTAssertEqual(restored.id, "test-meal")
+        XCTAssertEqual(restored.plannedServings, 1)
+
+        entry.plannedServings = 2
+        let editedData = try Firestore.Encoder().encode(entry)
+        let edited = try Firestore.Decoder().decode(MealPlanEntry.self, from: editedData, in: reference)
+        consumed = .zero
+        consumed.add(nutrition: nutrition, servings: edited.plannedServings, recipeYield: recipe.servings)
+        XCTAssertEqual(edited.plannedServings, 2)
+        XCTAssertEqual(consumed.calories, 600, accuracy: 0.000_001)
+        XCTAssertEqual(consumed.protein, 40, accuracy: 0.000_001)
+        XCTAssertEqual(recipe.servings, 4)
+        XCTAssertEqual(recipe.ingredients.first?.quantity, 400)
+        XCTAssertEqual(recipe.nutrition, nutrition)
     }
 
     func testMealPlanEntryValidationAndIndependentEditValues() throws {

@@ -644,15 +644,16 @@ private struct WeeklyDayCard: View {
     }
 }
 
-private struct DailyNutritionSummaryModel {
+struct DailyNutritionSummaryModel {
     let consumed: ConsumedNutritionTotals
     let target: UserProfile.Macros?
     let missingNutritionEntries: Int
     let missingRecipeEntries: Int
+    let outdatedNutritionEntries: Int
     let totalEntries: Int
 
     var skippedEntries: Int {
-        missingNutritionEntries + missingRecipeEntries
+        missingNutritionEntries + missingRecipeEntries + outdatedNutritionEntries
     }
 
     static func make(
@@ -663,6 +664,7 @@ private struct DailyNutritionSummaryModel {
         var totals = ConsumedNutritionTotals.zero
         var missingNutrition = 0
         var missingRecipe = 0
+        var outdatedNutrition = 0
 
         for entry in entries {
             guard let recipe = recipesById[entry.recipeId] else {
@@ -675,7 +677,17 @@ private struct DailyNutritionSummaryModel {
                 continue
             }
 
-            totals.add(nutrition: nutrition, servings: entry.plannedServings)
+            // A changed yield invalidates the reference used to calculate per-serving values.
+            guard nutrition.isCurrent(forRecipeYield: recipe.servings) else {
+                outdatedNutrition += 1
+                continue
+            }
+
+            totals.add(
+                nutrition: nutrition,
+                servings: entry.plannedServings,
+                recipeYield: recipe.servings
+            )
         }
 
         return DailyNutritionSummaryModel(
@@ -683,12 +695,13 @@ private struct DailyNutritionSummaryModel {
             target: target,
             missingNutritionEntries: missingNutrition,
             missingRecipeEntries: missingRecipe,
+            outdatedNutritionEntries: outdatedNutrition,
             totalEntries: entries.count
         )
     }
 }
 
-private struct ConsumedNutritionTotals {
+struct ConsumedNutritionTotals {
     var calories: Double = 0
     var carbohydrates: Double = 0
     var fat: Double = 0
@@ -696,14 +709,13 @@ private struct ConsumedNutritionTotals {
 
     static let zero = ConsumedNutritionTotals()
 
-    mutating func add(nutrition: RecipeNutrition, servings: Int) {
-        let multiplier = max(Double(servings), 0)
-        guard multiplier > 0 else { return }
-
-        calories += nutrition.caloriesPerServing * multiplier
-        carbohydrates += nutrition.carbohydratesPerServing * multiplier
-        fat += nutrition.fatPerServing * multiplier
-        protein += nutrition.proteinPerServing * multiplier
+    mutating func add(nutrition: RecipeNutrition, servings: Int, recipeYield: Int) {
+        guard servings > 0 else { return }
+        let contribution = nutrition.values(forPlannedServings: servings, recipeYield: recipeYield)
+        calories += contribution.calories
+        carbohydrates += contribution.carbohydrates
+        fat += contribution.fat
+        protein += contribution.protein
     }
 }
 
@@ -728,7 +740,8 @@ private struct DailyNutritionSummaryCard: View {
     }
 
     private var skippedEntriesMessage: LocalizedStringKey {
-        "\(summary.skippedEntries) planned meals could not be counted because nutrition data is missing."
+        let missingCount = summary.missingNutritionEntries + summary.missingRecipeEntries
+        return "\(missingCount) planned meals could not be counted because nutrition data is missing."
     }
 
     var body: some View {
@@ -801,7 +814,13 @@ private struct DailyNutritionSummaryCard: View {
                 .padding(.top, 4)
             }
 
-            if summary.totalEntries > 0 && summary.skippedEntries > 0 {
+            if summary.outdatedNutritionEntries > 0 {
+                Text("Recipe changed. Tap calculate again to refresh values.")
+                    .font(.caption)
+                    .foregroundStyle(Color.glindaPink)
+            }
+
+            if summary.missingNutritionEntries + summary.missingRecipeEntries > 0 {
                 Divider().overlay(Color.white.opacity(0.18))
                 Text(skippedEntriesMessage)
                     .font(.caption)
@@ -1176,7 +1195,7 @@ struct AddMealSheet: View {
         _plannedDate = State(initialValue: editingEntry?.date ?? selectedDate)
         _selectedMealType = State(initialValue: editingEntry?.mealType ?? initialMealType ?? "breakfast")
         _plannedServings = State(
-            initialValue: min(max(editingEntry?.plannedServings ?? initialRecipe?.servings ?? 1, 1), 20)
+            initialValue: min(max(editingEntry?.plannedServings ?? MealPlanEntry.defaultPlannedServings, 1), 20)
         )
         _selectedRecipe = State(initialValue: nil)
     }
@@ -1648,13 +1667,11 @@ struct AddMealSheet: View {
             if let editingEntry,
                let recipe = recipeManager.userRecipes.first(where: { $0.id == editingEntry.recipeId }) {
                 selectedRecipe = recipe
-                plannedServings = min(max(editingEntry.plannedServings, 1), 20)
             } else if let initialRecipeID,
                       let recipe = recipeManager.userRecipes.first(where: {
                           $0.id == initialRecipeID && $0.userId == userID
                       }) {
                 selectedRecipe = recipe
-                plannedServings = min(max(recipe.servings, 1), 20)
             }
         } catch {
             guard authManager.user?.uid == userID else { return }
@@ -1668,7 +1685,6 @@ struct AddMealSheet: View {
             return
         }
         selectedRecipe = recipe
-        plannedServings = min(max(recipe.servings, 1), 20)
         errorMessage = nil
     }
 

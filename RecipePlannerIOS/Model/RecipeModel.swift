@@ -10,6 +10,11 @@ import FirebaseFirestore
 
 // MARK: - Stored Nutrition
 
+enum NutritionReferenceBasis: String, Codable, Sendable {
+    case perServing
+    case wholeRecipe
+}
+
 struct RecipeNutrition: Codable, Hashable, Equatable, Sendable {
     var caloriesPerServing: Double
     var carbohydratesPerServing: Double
@@ -20,6 +25,13 @@ struct RecipeNutrition: Codable, Hashable, Equatable, Sendable {
     var totalIngredients: Int
     var missingIngredients: [String]
     var calculatedAt: Date
+    // Missing basis identifies legacy values that were saved for the whole recipe.
+    var referenceBasis: NutritionReferenceBasis? = .perServing
+
+    /// Returns whether these values were calculated for the recipe's current yield.
+    nonisolated func isCurrent(forRecipeYield yield: Int) -> Bool {
+        servings > 0 && servings == yield
+    }
 }
 
 // MARK: - Recipe Section

@@ -101,7 +101,9 @@ struct EditRecipeView: View {
         _recipeToEdit = State(initialValue: initialRecipe)
         _editableSections = State(initialValue: initialRecipe.sections ?? [])
         _useSections = State(initialValue: isSectional)
-        _nutritionResult = State(initialValue: initialRecipe.nutrition?.asCalculationResult)
+        _nutritionResult = State(
+            initialValue: initialRecipe.nutrition?.asCalculationResult(forRecipeYield: initialRecipe.servings)
+        )
     }
     
     // MARK: - Validation
@@ -468,6 +470,11 @@ struct EditRecipeView: View {
             )
 
             await MainActor.run {
+                guard recipeToEdit.servings == servings, ingredientsForNutrition == ingredients else {
+                    isCalculatingNutrition = false
+                    nutritionInfoMessage = AppLocalization.key("Recipe changed. Tap calculate again to refresh values.")
+                    return
+                }
                 nutritionResult = result
                 isCalculatingNutrition = false
                 recipeToEdit.nutrition = result.totalIngredients > 0 ? result.toStoredNutrition() : nil
@@ -486,7 +493,7 @@ struct EditRecipeView: View {
     }
 
     private func invalidateNutritionResult() {
-        if nutritionResult != nil {
+        if nutritionResult != nil || recipeToEdit.nutrition != nil || isCalculatingNutrition {
             nutritionResult = nil
             recipeToEdit.nutrition = nil
             nutritionInfoMessage = AppLocalization.key( "Recipe changed. Tap calculate again to refresh values.")

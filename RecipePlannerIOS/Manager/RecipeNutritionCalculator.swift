@@ -52,20 +52,35 @@ extension NutritionCalculationResult {
             matchedIngredients: matchedIngredients,
             totalIngredients: totalIngredients,
             missingIngredients: missingIngredients,
-            calculatedAt: date
+            calculatedAt: date,
+            referenceBasis: .perServing
         )
     }
 }
 
 extension RecipeNutrition {
-    nonisolated var asCalculationResult: NutritionCalculationResult {
+    nonisolated func values(forPlannedServings count: Int, recipeYield: Int) -> NutritionValues {
+        guard isCurrent(forRecipeYield: recipeYield) else {
+            return NutritionValues(calories: 0, carbohydrates: 0, fat: 0, protein: 0)
+        }
+        let values = NutritionValues(
+            calories: caloriesPerServing,
+            carbohydrates: carbohydratesPerServing,
+            fat: fatPerServing,
+            protein: proteinPerServing
+        )
+        let servingValues: NutritionValues
+        if referenceBasis == nil || referenceBasis == .wholeRecipe {
+            servingValues = values.scaled(by: 1 / Double(max(servings, 1)))
+        } else {
+            servingValues = values
+        }
+        return servingValues.scaled(by: Double(max(count, 0)))
+    }
+
+    nonisolated func asCalculationResult(forRecipeYield yield: Int) -> NutritionCalculationResult {
         NutritionCalculationResult(
-            perServing: NutritionValues(
-                calories: caloriesPerServing,
-                carbohydrates: carbohydratesPerServing,
-                fat: fatPerServing,
-                protein: proteinPerServing
-            ),
+            perServing: values(forPlannedServings: 1, recipeYield: yield),
             servings: servings,
             matchedIngredients: matchedIngredients,
             totalIngredients: totalIngredients,
@@ -263,7 +278,9 @@ actor RecipeNutritionCalculator {
             return nil
         }
 
-        if let storedNutrition = matchedRecipe.nutrition?.asCalculationResult {
+        if let nutrition = matchedRecipe.nutrition,
+           nutrition.isCurrent(forRecipeYield: matchedRecipe.servings) {
+            let storedNutrition = nutrition.asCalculationResult(forRecipeYield: matchedRecipe.servings)
             let perServing = storedNutrition.perServing
             if perServing.calories > 0 || perServing.carbohydrates > 0 || perServing.fat > 0 || perServing.protein > 0 {
                 return perServing.scaled(by: servingMultiplier)

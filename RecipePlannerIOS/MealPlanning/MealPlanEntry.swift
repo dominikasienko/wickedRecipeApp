@@ -10,6 +10,7 @@ import FirebaseFirestore
 import SwiftUI
 
 struct MealPlanEntry: Codable, Identifiable {
+    static let defaultPlannedServings = 1
     @DocumentID var id: String?
     var userId: String
     var date: Date

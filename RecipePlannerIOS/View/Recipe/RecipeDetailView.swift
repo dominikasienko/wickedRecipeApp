@@ -37,7 +37,9 @@ struct RecipeDetailView: View {
     }
     
     private var storedNutritionResult: NutritionCalculationResult? {
-        currentRecipe.nutrition?.asCalculationResult
+        guard let nutrition = currentRecipe.nutrition,
+              nutrition.isCurrent(forRecipeYield: currentRecipe.servings) else { return nil }
+        return nutrition.asCalculationResult(forRecipeYield: currentRecipe.servings)
     }
     
     private var displayedNutritionResult: NutritionCalculationResult? {
@@ -191,7 +193,8 @@ struct RecipeDetailView: View {
                         NutritionCalculationPanel(
                             result: displayedNutritionResult,
                             isCalculating: isCalculatingNutrition,
-                            infoMessage: nutritionInfoMessage,
+                            infoMessage: nutritionInfoMessage ?? (currentRecipe.nutrition != nil && storedNutritionResult == nil
+                                ? AppLocalization.key("Recipe changed. Tap calculate again to refresh values.") : nil),
                             showCalculateButton: shouldShowCalculateButton,
                             onCalculate: calculateNutritionValues
                         )
@@ -301,6 +304,12 @@ struct RecipeDetailView: View {
                 currentRecipeId: currentRecipeID,
                 currentRecipeName: currentRecipeName
             )
+
+            guard currentRecipe.servings == servings, ingredientsForNutrition == ingredients else {
+                isCalculatingNutrition = false
+                nutritionInfoMessage = AppLocalization.key("Recipe changed. Tap calculate again to refresh values.")
+                return
+            }
             
             var persistenceError: LocalizedStringKey?
             if result.totalIngredients > 0 {

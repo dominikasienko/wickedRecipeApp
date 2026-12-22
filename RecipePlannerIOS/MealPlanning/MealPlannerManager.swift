@@ -220,7 +220,7 @@ class MealPlannerManager {
         userID: String,
         date: Date,
         mealType: String,
-        plannedServings: Int,
+        plannedServings: Int = MealPlanEntry.defaultPlannedServings,
         calendar: Calendar = .current
     ) throws -> MealPlanEntry {
         guard let recipeID = recipe.id, !recipeID.isEmpty else {
