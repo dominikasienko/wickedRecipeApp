@@ -980,7 +980,7 @@ struct MealCard: View {
     let onEdit: () -> Void
 
     @State private var showingDeleteConfirmation = false
-    @State private var errorMessage: String?
+    @State private var errorMessage: LocalizedStringKey?
     
     var body: some View {
         HStack(spacing: 8) {
@@ -1075,13 +1075,26 @@ struct MealCard: View {
 
     private func deleteEntry() async {
         guard let entryID = entry.id else {
-            errorMessage = MealPlanMutationError.missingEntryIdentifier.localizedDescription
+            errorMessage = AppLocalization.key("The planned meal could not be identified.")
             return
         }
         do {
             try await mealPlannerManager.deleteMealPlanEntry(entryId: entryID)
         } catch {
-            errorMessage = error.localizedDescription
+            if let error = error as? MealPlanMutationError {
+                switch error {
+                case .unauthenticated, .ownershipMismatch:
+                    errorMessage = AppLocalization.key("Sign in again to change your meal plan.")
+                case .missingEntryIdentifier:
+                    errorMessage = AppLocalization.key("The planned meal could not be identified.")
+                case .plannedMealNotFound:
+                    errorMessage = AppLocalization.key("This planned meal no longer exists. Refresh the calendar and try again.")
+                default:
+                    errorMessage = AppLocalization.key("The planned meal could not be deleted. Check your connection and try again.")
+                }
+            } else {
+                errorMessage = AppLocalization.key("The planned meal could not be deleted. Check your connection and try again.")
+            }
         }
     }
 }
@@ -1244,7 +1257,7 @@ struct AddMealSheet: View {
                 .ignoresSafeArea()
 
             VStack {
-                Text(editingEntry == nil ? "Plan a meal" : "Edit planned meal")
+                Text(editingEntry == nil ? AppLocalization.key("Plan a meal") : AppLocalization.key("Edit planned meal"))
                     .font(.title2).bold()
                     .foregroundStyle(.white)
                     .padding(.top, 20)
@@ -1486,7 +1499,7 @@ struct AddMealSheet: View {
                         }
                         .frame(maxWidth: .infinity)
                     } else {
-                        Text(editingEntry == nil ? "Plan meal" : "Save changes")
+                        Text(editingEntry == nil ? AppLocalization.key("Plan meal") : AppLocalization.key("Save changes"))
                             .frame(maxWidth: .infinity)
                     }
                 }

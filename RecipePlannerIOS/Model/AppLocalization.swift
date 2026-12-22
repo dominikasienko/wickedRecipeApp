@@ -10,7 +10,12 @@ enum AppLocalization {
     }
 
     static func resolved(_ key: String.LocalizationValue, locale: Locale) -> String {
-        String(localized: key, locale: locale)
+        // Foundation lookups do not inherit SwiftUI's environment locale.
+        let language = locale.language.languageCode?.identifier
+        let bundle = language
+            .flatMap { Bundle.main.path(forResource: $0, ofType: "lproj") }
+            .flatMap { Bundle(path: $0) } ?? .main
+        return String(localized: key, bundle: bundle, locale: locale)
     }
 }
 

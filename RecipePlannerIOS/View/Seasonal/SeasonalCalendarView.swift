@@ -419,7 +419,7 @@ private struct SeasonalMonthCard: View {
 
     private var teaserText: String {
         month.teaserItems
-            .map { String(localized: String.LocalizationValue($0), locale: locale) }
+            .map { AppLocalization.resolved(String.LocalizationValue($0), locale: locale) }
             .joined(separator: " • ")
     }
 

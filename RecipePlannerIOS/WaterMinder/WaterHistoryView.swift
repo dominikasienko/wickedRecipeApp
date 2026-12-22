@@ -14,7 +14,7 @@ struct WaterHistoryView: View {
     @State private var editingEntry: WaterEntry?
     @State private var entryToDelete: WaterEntry?
     @State private var showingDeleteConfirmation = false
-    @State private var operationError: String?
+    @State private var operationError: LocalizedStringKey?
 
     private var selectedCharacter: WickedCharacter {
         WickedCharacter(rawValue: selectedCharacterRaw) ?? .glinda
@@ -178,7 +178,7 @@ struct WaterHistoryView: View {
                     do {
                         try await waterManager.deleteEntry(id: entryToDelete.id)
                     } catch {
-                        operationError = error.localizedDescription
+                        operationError = AppLocalization.key("The drink record could not be deleted. Check your connection and try again.")
                     }
                     self.entryToDelete = nil
                 }
@@ -310,7 +310,7 @@ struct WaterHistoryView: View {
                     .foregroundStyle(.white)
                 Spacer()
                 if selectedGranularity == .monthly {
-                    Button(showingAllHistory ? "Last 12 months" : "Full history") {
+                    Button(showingAllHistory ? AppLocalization.key("Last 12 months") : AppLocalization.key("Full history")) {
                         showingAllHistory.toggle()
                         selectedChartDate = nil
                     }
@@ -416,7 +416,7 @@ struct WaterHistoryView: View {
                     .font(.subheadline)
                     .foregroundStyle(.white.opacity(0.75))
                     if let met = summary.metTarget {
-                        Text(met ? "Recorded intake met the saved estimate." : "Recorded intake was below the saved estimate.")
+                        Text(met ? AppLocalization.key("Recorded intake met the saved estimate.") : AppLocalization.key("Recorded intake was below the saved estimate."))
                             .font(.caption)
                             .foregroundStyle(met ? Color.wickedGreen : Color.glindaPink)
                     }
@@ -454,7 +454,7 @@ struct WaterHistoryView: View {
 
     private var selectedPeriodSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(selectedGranularity == .weekly ? "Selected week" : "Selected month")
+            Text(selectedGranularity == .weekly ? AppLocalization.key("Selected week") : AppLocalization.key("Selected month"))
                 .font(.title3.bold())
                 .foregroundStyle(.white)
 
@@ -684,9 +684,15 @@ private struct RecentGoalCard: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(Color.glindaPink)
             Text(rate ?? "—").font(.title3.bold()).foregroundStyle(.white)
-            Text(eligible > 0 ? "\(met) of \(eligible) eligible recorded days" : "No eligible days with saved targets")
-                .font(.caption2)
-                .foregroundStyle(.white.opacity(0.65))
+            Group {
+                if eligible > 0 {
+                    Text("\(met) of \(eligible) eligible recorded days")
+                } else {
+                    Text("No eligible days with saved targets")
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.white.opacity(0.65))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -752,7 +758,7 @@ private struct WaterEntryEditorSheet: View {
     @State private var drinkType: HydrationDrinkType
     @State private var milkChoice: MilkChoice
     @State private var isSaving = false
-    @State private var errorMessage: String?
+    @State private var errorMessage: LocalizedStringKey?
 
     init(entry: WaterEntry, onSave: @escaping (WaterEntry) async throws -> Void) {
         self.entry = entry
@@ -818,7 +824,7 @@ private struct WaterEntryEditorSheet: View {
             .replacingOccurrences(of: ",", with: ".")
         guard let amount = Double(normalizedAmount), amount.isFinite, amount > 0,
               timestamp.timeIntervalSince1970.isFinite else {
-            errorMessage = String(localized: "Enter a valid positive amount and date.")
+            errorMessage = AppLocalization.key("Enter a valid positive amount and date.")
             return
         }
 
@@ -839,7 +845,7 @@ private struct WaterEntryEditorSheet: View {
                 try await onSave(updated)
                 dismiss()
             } catch {
-                errorMessage = String(localized: "We couldn't save this drink record. Please try again.")
+                errorMessage = AppLocalization.key("We couldn't save this drink record. Please try again.")
             }
         }
     }

@@ -687,7 +687,7 @@ struct RecipeCard: View {
                 Button(action: onSelect) {
                     cardFace
                 }
-                .accessibilityLabel(Text(isSelected ? "Deselect recipe" : "Select recipe"))
+                .accessibilityLabel(Text(isSelected ? AppLocalization.key("Deselect recipe") : AppLocalization.key("Select recipe")))
                 .accessibilityValue(Text(recipe.name))
             } else {
                 NavigationLink(value: recipe) {
@@ -792,7 +792,7 @@ struct RecipeCard: View {
                 .clipShape(Circle())
                 .foregroundStyle(recipe.isFavorite ? Color.glindaPink : .white)
         }
-        .accessibilityLabel(Text(recipe.isFavorite ? "Remove from favorites" : "Add to favorites"))
+        .accessibilityLabel(Text(recipe.isFavorite ? AppLocalization.key("Remove from favorites") : AppLocalization.key("Add to favorites")))
         .padding(8)
     }
 
@@ -826,7 +826,7 @@ struct RecipeGridItem: View {
                 Button(action: onSelect) {
                     cardFace
                 }
-                .accessibilityLabel(Text(isSelected ? "Deselect recipe" : "Select recipe"))
+                .accessibilityLabel(Text(isSelected ? AppLocalization.key("Deselect recipe") : AppLocalization.key("Select recipe")))
                 .accessibilityValue(Text(recipe.name))
             } else {
                 NavigationLink(value: recipe) {

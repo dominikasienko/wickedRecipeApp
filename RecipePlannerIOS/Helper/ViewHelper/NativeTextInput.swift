@@ -84,12 +84,12 @@ func dismissEditingKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
-private func makeKeyboardDismissToolbar() -> UIToolbar {
+private func makeKeyboardDismissToolbar(locale: Locale) -> UIToolbar {
     let toolbar = UIToolbar()
     toolbar.items = [
         UIBarButtonItem(systemItem: .flexibleSpace),
         UIBarButtonItem(
-            title: String(localized: "Done"), style: .plain, target: nil,
+            title: AppLocalization.resolved("Done", locale: locale), style: .plain, target: nil,
             action: #selector(UIResponder.resignFirstResponder)
         )
     ]
@@ -112,7 +112,7 @@ struct NativeTextField: UIViewRepresentable {
         let textField = UITextField(frame: .zero)
         textField.delegate = context.coordinator
         if !context.environment.inlineKeyboardDismissal {
-            textField.inputAccessoryView = makeKeyboardDismissToolbar()
+            textField.inputAccessoryView = makeKeyboardDismissToolbar(locale: context.environment.locale)
         }
         textField.text = text
         textField.textColor = textColor
@@ -162,7 +162,7 @@ struct NativeTextField: UIViewRepresentable {
 
     private func updatePlaceholder(for textField: UITextField, locale: Locale) {
         textField.attributedPlaceholder = NSAttributedString(
-            string: String(localized: String.LocalizationValue(placeholder), locale: locale),
+            string: AppLocalization.resolved(String.LocalizationValue(placeholder), locale: locale),
             attributes: [.foregroundColor: placeholderColor]
         )
     }
@@ -201,7 +201,7 @@ struct NativeTextView: UIViewRepresentable {
         let textView = UITextView(frame: .zero)
         textView.delegate = context.coordinator
         if !context.environment.inlineKeyboardDismissal {
-            textView.inputAccessoryView = makeKeyboardDismissToolbar()
+            textView.inputAccessoryView = makeKeyboardDismissToolbar(locale: context.environment.locale)
         }
 
         textView.text = text

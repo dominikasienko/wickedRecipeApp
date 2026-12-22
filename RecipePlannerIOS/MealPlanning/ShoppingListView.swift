@@ -284,7 +284,7 @@ struct ShoppingListRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(item.isCompleted ? "Mark as not purchased" : "Mark as purchased"))
+            .accessibilityLabel(Text(item.isCompleted ? AppLocalization.key("Mark as not purchased") : AppLocalization.key("Mark as purchased")))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.name)
@@ -395,7 +395,7 @@ struct ShoppingListItemEditorSheet: View {
                 .scrollContentBackground(.hidden)
                 .keyboardEditingControls()
             }
-            .navigationTitle(item == nil ? "Add product" : "Edit product")
+            .navigationTitle(item == nil ? AppLocalization.key("Add product") : AppLocalization.key("Edit product"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

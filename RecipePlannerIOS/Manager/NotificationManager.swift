@@ -105,10 +105,9 @@ class NotificationManager {
             
             for hour in allowedHours {
                 let content = UNMutableNotificationContent()
-                content.title = String(localized: "Time to Hydrate!", locale: locale)
-                content.body = String(
-                    localized: "Don't forget to log your drinks and hydration progress.",
-                    locale: locale
+                content.title = AppLocalization.resolved("Time to Hydrate!", locale: locale)
+                content.body = AppLocalization.resolved(
+                    "Don't forget to log your drinks and hydration progress.", locale: locale
                 )
                 content.sound = .default
                 

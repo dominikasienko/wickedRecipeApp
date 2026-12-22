@@ -151,7 +151,6 @@ struct AppTabView: View {
                 tabItems(showingTitles: true)
                 tabItems(showingTitles: false)
             }
-            .frame(height: 56)
             .accessibilityIdentifier("navigation.bar")
         }
         .background {
@@ -183,18 +182,18 @@ struct AppTabView: View {
                         }
                     }
                     .foregroundStyle(selectedTab == tab ? Color.glindaPink : .gray)
-                    .padding(.vertical, 8)
                     .frame(
                         minWidth: showingTitles ? 60 : 44,
-                        maxWidth: showingTitles ? nil : .infinity,
-                        minHeight: 50
+                        maxWidth: showingTitles ? nil : .infinity
                     )
+                    // Keep the full 44-point target above the home-indicator safe area.
+                    .frame(height: showingTitles ? 56 : 44)
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text(tab.localizedTitle))
                 .accessibilityIdentifier(tab.accessibilityIdentifier)
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, showingTitles ? 8 : 4)
     }
 }

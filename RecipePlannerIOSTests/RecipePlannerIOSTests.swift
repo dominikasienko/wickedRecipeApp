@@ -12,6 +12,20 @@ import FirebaseAuth
 
 final class RecipePlannerIOSTests: XCTestCase {
 
+    func testAppLanguageResolvesFoundationStringsFromSelectedCatalog() {
+        let expected = [
+            "en": "Home", "de": "Startseite", "es": "Inicio",
+            "fr": "Accueil", "it": "Pagina iniziale", "pl": "Strona główna"
+        ]
+        for (language, title) in expected {
+            XCTAssertEqual(
+                AppLocalization.resolved("Home", locale: Locale(identifier: language)),
+                title,
+                "Unexpected Home translation for \(language)"
+            )
+        }
+    }
+
     func testFirebaseAuthFailurePresentationSeparatesCredentialsFromServiceFailures() {
         let wrongPassword = NSError(
             domain: AuthErrorDomain,
