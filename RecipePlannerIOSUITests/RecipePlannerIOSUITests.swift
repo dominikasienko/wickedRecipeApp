@@ -384,6 +384,40 @@ final class RecipePlannerIOSUITests: XCTestCase {
         )
     }
 
+    /// Checks the editor's dismissal control and navigation while editing instructions.
+    @MainActor
+    func testRecipeInstructionEditingKeepsControlsVisible() throws {
+        tapCustomTab(in: app, identifier: RecipePlannerUITestIdentifiers.homeTab, name: "Home")
+        let addRecipeLink = app.descendants(matching: .any)
+            .matching(identifier: RecipePlannerUITestIdentifiers.addRecipeLink).firstMatch
+        XCTAssertTrue(addRecipeLink.waitForExistence(timeout: 10))
+        addRecipeLink.tap()
+        XCTAssertTrue(app.navigationBars["Add Recipe"].waitForExistence(timeout: 10))
+
+        let instruction = app.textViews.firstMatch
+        for _ in 0..<8 where !instruction.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(instruction.isHittable, "The instruction editor should be reachable.")
+        instruction.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        instruction.typeText("Preheat the oven.\nPrepare the tray.")
+        XCTAssertEqual(instruction.value as? String, "Preheat the oven.\nPrepare the tray.")
+
+        let done = app.buttons["keyboard.dismiss"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5), "Done should be available while editing.")
+        XCTAssertLessThanOrEqual(done.frame.maxY, keyboard.frame.minY + 2, "Done should sit above the keyboard.")
+        attachScreenshot(named: "Recipe instructions with keyboard")
+        done.tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(instruction.value as? String, "Preheat the oven.\nPrepare the tray.")
+        let homeTab = app.buttons[RecipePlannerUITestIdentifiers.homeTab]
+        XCTAssertTrue(homeTab.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(instruction.frame.maxY, homeTab.frame.minY + 2)
+    }
+
     @MainActor
     func testLoginKeyboardDismissalPreservesInput() throws {
         let emailField = app.textFields[RecipePlannerUITestIdentifiers.emailField]

@@ -225,8 +225,8 @@ struct EditRecipeView: View {
                                 .padding(.leading, 5)
                         }
                         
-                        NativeTextView(text: $recipeToEdit.notes.bound)
-                            .frame(minHeight: 100)
+                        NativeTextView(text: $recipeToEdit.notes.bound, minimumHeight: 100)
+                            .frame(minHeight: 100, alignment: .topLeading)
                             .background(Color.black.opacity(0.1))
                             .cornerRadius(8)
                     }
@@ -263,7 +263,7 @@ struct EditRecipeView: View {
             .scrollContentBackground(.hidden)
             .listStyle(.grouped)
             .wickedReadableWidth(900)
-            .keyboardEditingControls()
+            .editorKeyboardControls()
         }
         .navigationTitle("Edit Recipe")
         .navigationBarTitleDisplayMode(.inline)

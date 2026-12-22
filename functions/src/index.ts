@@ -42,6 +42,7 @@ async function writeAuditEvent(input: {
   entityId: string;
   action: AuditAction;
   eventTime: string;
+  initialHealthConsent?: boolean;
 }): Promise<void> {
   if (await deletionIsMarked(input.uid)) return;
 
@@ -60,7 +61,10 @@ async function writeAuditEvent(input: {
       action: input.action,
       eventAt,
       expiresAt,
-      schemaVersion: 1
+      schemaVersion: 1,
+      ...(input.initialHealthConsent ? {
+        consentState: "granted", policyVersion: "2026-10-21"
+      } : {})
     });
   } catch (error) {
     const code = (error as { code?: unknown }).code;
@@ -84,7 +88,10 @@ export const auditProfileWrite = onDocumentWritten(
       entityType: "profile",
       entityId: "current",
       action,
-      eventTime: event.time
+      eventTime: event.time,
+      initialHealthConsent: !before.exists && after.exists &&
+        !!after.data()?.healthDataConsentAt && !!after.data()?.ageEligibilityConfirmedAt &&
+        after.data()?.privacyPolicyVersion === "2026-10-21"
     });
   }
 );
@@ -269,6 +276,118 @@ export const deleteMyAccount = onCall(
         code: (error as { code?: unknown }).code ?? "unknown"
       });
       throw new HttpsError("internal", "Account data could not be fully removed. Retry or contact support.");
+    }
+  }
+);
+
+// Health consent is managed on the server. The account, recipes, shopping
+// lists and settings are deliberately outside the cleanup scope.
+const healthFields = [
+  "dateOfBirth", "weight", "referenceWeightKg", "height", "gender",
+  "activityLevel", "selectedDiets", "weightGoal", "canUseGeneralEstimates",
+  "ageEligibilityConfirmedAt", "healthDataConsentAt", "profileWriteRevision"
+] as const;
+
+export const setHealthConsent = onCall(
+  { region: functionRegion, timeoutSeconds: 540, enforceAppCheck: true },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError("unauthenticated", "Sign in to manage consent.");
+    const grant = request.data?.grant;
+    const policyVersion = request.data?.policyVersion;
+    if (typeof grant !== "boolean" ||
+      (grant && (request.data?.explicitConsent !== true ||
+        request.data?.minimumAgeConfirmed !== true ||
+        policyVersion !== "2026-10-21"))) {
+      throw new HttpsError("invalid-argument", "Explicit consent and the current policy are required.");
+    }
+
+    const profile = firestore.collection("users").doc(uid);
+    // Store only the consent transition and policy version in the existing
+    // retention-controlled audit collection. The write shares the state transaction.
+    const auditTransition = (revision: number, state: "processing_stopped" | "granted") => {
+      const eventId = `healthConsent-${revision}-${state}`;
+      const retentionDays = Math.min(730, Math.max(30, auditRetentionDays.value()));
+      return {
+        ref: profile.collection("auditEvents").doc(eventId),
+        data: {
+          eventId, ownerUid: uid, entityType: "healthConsent", entityId: String(revision),
+          action: "UPDATE", consentState: state, requestedAction: grant ? "grant" : "withdraw",
+          policyVersion: "2026-10-21",
+          eventAt: FieldValue.serverTimestamp(),
+          expiresAt: Timestamp.fromMillis(Date.now() + retentionDays * 24 * 60 * 60 * 1000),
+          schemaVersion: 1
+        }
+      };
+    };
+    // Mark processing as stopped before removing records. Every client health
+    // write is denied while this marker is present.
+    const revision = await firestore.runTransaction(async (transaction) => {
+      const snapshot = await transaction.get(profile);
+      if (!snapshot.exists) throw new HttpsError("failed-precondition", "Profile not found.");
+      const data = snapshot.data()!;
+      if (grant && data.healthDataConsentAt && data.ageEligibilityConfirmedAt && !data.healthConsentWithdrawnAt &&
+          !data.healthCleanupPending && data.privacyPolicyVersion === policyVersion) {
+        return null;
+      }
+      const next = (Number.isSafeInteger(data.healthConsentRevision) ? data.healthConsentRevision : 0) + 1;
+      const changes: Record<string, unknown> = {
+        healthConsentRevision: next,
+        healthConsentWithdrawnAt: FieldValue.serverTimestamp(),
+        healthCleanupPending: true,
+        updatedAt: FieldValue.serverTimestamp()
+      };
+      if (!data.accountAgeConfirmedAt && data.ageEligibilityConfirmedAt) {
+        changes.accountAgeConfirmedAt = data.ageEligibilityConfirmedAt;
+      }
+      for (const field of healthFields) changes[field] = FieldValue.delete();
+      transaction.update(profile, changes);
+      const audit = auditTransition(next, "processing_stopped");
+      transaction.set(audit.ref, audit.data);
+      return next;
+    });
+
+    if (revision === null) return { confirmed: true };
+    try {
+      const records = profile.collection("waterRecords");
+      // Check the revision in every transaction. A delayed cleanup must never
+      // delete records created after a later consent grant.
+      while (true) {
+        const finished = await firestore.runTransaction(async (transaction) => {
+          const snapshot = await transaction.get(profile);
+          if (!snapshot.exists || snapshot.data()?.healthConsentRevision !== revision ||
+              snapshot.data()?.healthCleanupPending !== true) {
+            throw new HttpsError("aborted", "Consent changed during cleanup. Please retry.");
+          }
+          const page = await transaction.get(records.limit(200));
+          if (!page.empty) {
+            for (const record of page.docs) transaction.delete(record.ref);
+            return false;
+          }
+          const changes: Record<string, unknown> = {
+            healthCleanupPending: false,
+            updatedAt: FieldValue.serverTimestamp()
+          };
+          if (grant) {
+            changes.healthConsentWithdrawnAt = FieldValue.delete();
+            changes.healthDataConsentAt = FieldValue.serverTimestamp();
+            changes.ageEligibilityConfirmedAt = FieldValue.serverTimestamp();
+            changes.privacyPolicyVersion = policyVersion;
+            const audit = auditTransition(revision, "granted");
+            transaction.set(audit.ref, audit.data);
+          }
+          transaction.update(profile, changes);
+          return true;
+        });
+        if (finished) break;
+      }
+      return { confirmed: true };
+    } catch (error) {
+      logger.error("Health data cleanup did not complete.", {
+        operation: "setHealthConsent",
+        code: (error as { code?: unknown }).code ?? "unknown"
+      });
+      throw new HttpsError("internal", "Health data cleanup is incomplete. Retry consent management.");
     }
   }
 );

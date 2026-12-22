@@ -4963,6 +4963,7 @@
       }
     },
     "Before the app processes health information, please confirm your age and give explicit consent. You can sign out or delete your account instead." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6296,6 +6297,40 @@
         }
       }
     },
+    "Check your weight and height." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe Gewicht und Größe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba tu peso y altura."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez votre poids et votre taille."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla peso e altezza."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprawdź masę ciała i wzrost."
+          }
+        }
+      }
+    },
     "Choose a date" : {
       "localizations" : {
         "de" : {
@@ -7012,7 +7047,42 @@
         }
       }
     },
+    "Consent change failed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einwilligung konnte nicht geändert werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo cambiar el consentimiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de modification du consentement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica del consenso non riuscita"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się zmienić zgody"
+          }
+        }
+      }
+    },
     "Consent to health data processing is required to create an account." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8592,6 +8662,40 @@
         }
       }
     },
+    "Digestibility depends on individual tolerance. This preference does not change nutrient requirements." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verträglichkeit ist individuell. Diese Präferenz ändert den Nährstoffbedarf nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La digestibilidad depende de la tolerancia individual. Esta preferencia no cambia las necesidades nutricionales."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La digestibilité dépend de la tolérance individuelle. Cette préférence ne change pas les besoins nutritionnels."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La digeribilità dipende dalla tolleranza individuale. Questa preferenza non cambia il fabbisogno."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tolerancja pokarmowa jest indywidualna. Ta preferencja nie zmienia zapotrzebowania na składniki odżywcze."
+          }
+        }
+      }
+    },
     "Dinner" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9749,6 +9853,7 @@
       }
     },
     "Energy is an estimate for weight maintenance, not a weight-loss or weight-gain prescription." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9778,6 +9883,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "To szacunek zapotrzebowania na utrzymanie masy ciała, a nie zalecenie odchudzania lub przybierania na wadze."
+          }
+        }
+      }
+    },
+    "Energy used for macro ranges" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie für die Makronährstoffbereiche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energía para los rangos de macronutrientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Énergie utilisée pour les plages de macronutriments"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energia per gli intervalli dei macronutrienti"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energia dla zakresów makroskładników"
           }
         }
       }
@@ -10992,6 +11131,40 @@
         }
       }
     },
+    "For a high-fiber pattern, increase fiber gradually and drink adequate fluids." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ballaststoffe schrittweise erhöhen und ausreichend trinken."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aumenta la fibra gradualmente y bebe suficientes líquidos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Augmentez progressivement les fibres et buvez suffisamment."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aumenta gradualmente le fibre e bevi abbastanza liquidi."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwiększaj ilość błonnika stopniowo i pij odpowiednią ilość płynów."
+          }
+        }
+      }
+    },
     "Forgot your password?" : {
       "localizations" : {
         "de" : {
@@ -11648,6 +11821,74 @@
         }
       }
     },
+    "Give health data consent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Gesundheitsdatenverarbeitung einwilligen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar consentimiento para datos de salud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consentir au traitement des données de santé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acconsenti al trattamento dei dati sanitari"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyraź zgodę na dane zdrowotne"
+          }
+        }
+      }
+    },
+    "Give health data consent?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Gesundheitsdatenverarbeitung einwilligen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Dar consentimiento para datos de salud?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consentir au traitement des données de santé ?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acconsentire al trattamento dei dati sanitari?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyrazić zgodę na dane zdrowotne?"
+          }
+        }
+      }
+    },
     "Goal achieved" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -11714,6 +11955,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Osiągnięcie oszacowanego celu"
+          }
+        }
+      }
+    },
+    "Goal target is an initial estimate. Actual needs and weight changes vary." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Zielwert ist eine erste Schätzung. Bedarf und Gewichtsverlauf variieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El objetivo es una estimación inicial. Las necesidades y los cambios de peso varían."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cible est une estimation initiale. Les besoins et les variations de poids diffèrent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’obiettivo è una stima iniziale. Il fabbisogno e le variazioni di peso differiscono."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cel jest wstępnym oszacowaniem. Potrzeby i zmiany masy ciała są indywidualne."
+          }
+        }
+      }
+    },
+    "Goal-specific daily energy target" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Täglicher Energiezielwert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objetivo energético diario según la meta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cible énergétique quotidienne selon l’objectif"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obiettivo energetico giornaliero"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dzienny cel energetyczny"
           }
         }
       }
@@ -11790,6 +12099,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zdrowie i cele"
+          }
+        }
+      }
+    },
+    "Health consent covers profile measurements, dietary preferences and hydration logs for personalized estimates. Your account remains active after withdrawal." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einwilligung umfasst Messwerte, Ernährungspräferenzen und Trinkprotokolle für personalisierte Schätzungen. Dein Konto bleibt nach Widerruf aktiv."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El consentimiento cubre medidas, preferencias alimentarias y registros de hidratación para estimaciones personalizadas. Tu cuenta sigue activa tras retirarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le consentement couvre les mesures, préférences alimentaires et données d’hydratation pour les estimations personnalisées. Votre compte reste actif après retrait."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il consenso riguarda misure, preferenze alimentari e registri di idratazione per stime personalizzate. L’account resta attivo dopo la revoca."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zgoda obejmuje pomiary, preferencje żywieniowe i zapisy nawodnienia dla spersonalizowanych szacunków. Po wycofaniu konto pozostaje aktywne."
+          }
+        }
+      }
+    },
+    "Health consent required" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesundheitseinwilligung erforderlich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se requiere consentimiento de salud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consentement santé requis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenso sanitario richiesto"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wymagana zgoda na dane zdrowotne"
           }
         }
       }
@@ -12076,6 +12453,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cześć, %@!"
+          }
+        }
+      }
+    },
+    "High and low protein preferences conflict. Choose one to clarify your preference; standard ranges are shown." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hohe und niedrige Proteinzufuhr widersprechen sich. Wähle eine Option. Standardbereiche werden angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las preferencias de proteína alta y baja se contradicen. Elige una. Se muestran rangos estándar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les préférences riches et pauvres en protéines sont contradictoires. Choisissez-en une. Les plages standard sont affichées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le preferenze ad alto e basso contenuto proteico sono in conflitto. Scegline una. Sono mostrati gli intervalli standard."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preferencje wysokobiałkowa i niskobiałkowa są sprzeczne. Wybierz jedną. Wyświetlane są standardowe zakresy."
           }
         }
       }
@@ -12655,6 +13066,40 @@
         }
       }
     },
+    "I confirm I am at least 16 and consent to processing my health profile and hydration logs for personalized estimates. I can withdraw in Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich bestätige, mindestens 16 zu sein, und willige in die Verarbeitung meines Gesundheitsprofils und Trinkprotokolls für personalisierte Schätzungen ein. Widerruf in den Einstellungen ist möglich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmo que tengo al menos 16 años y consiento el tratamiento de mi perfil de salud y registro de hidratación para estimaciones personalizadas. Puedo retirar el consentimiento en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je confirme avoir au moins 16 ans et consens au traitement de mon profil santé et de mes données d’hydratation pour des estimations personnalisées. Je peux retirer mon consentement dans les réglages."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confermo di avere almeno 16 anni e acconsento al trattamento del profilo sanitario e dei dati di idratazione per stime personalizzate. Posso revocare il consenso nelle impostazioni."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potwierdzam, że mam co najmniej 16 lat i zgadzam się na przetwarzanie profilu zdrowotnego i zapisów nawodnienia w celu spersonalizowanych szacunków. Zgodę mogę wycofać w ustawieniach."
+          }
+        }
+      }
+    },
     "I confirm that I am at least 16 years old." : {
       "localizations" : {
         "de" : {
@@ -12691,6 +13136,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Potwierdzam, że mam co najmniej 16 lat."
+          }
+        }
+      }
+    },
+    "I explicitly consent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich willige ausdrücklich ein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doy mi consentimiento explícito"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je consens explicitement"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acconsento esplicitamente"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyrażam wyraźną zgodę"
           }
         }
       }
@@ -12737,6 +13216,7 @@
       }
     },
     "I explicitly consent to processing my age, weight, height, activity, dietary preferences and hydration logs to calculate personalized nutrition and hydration estimates. I can withdraw this consent in Settings by permanently deleting my account and associated data." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12776,6 +13256,74 @@
         }
       }
     },
+    "I explicitly consent to processing my age, weight, height, activity, dietary preferences and hydration logs to calculate personalized nutrition and hydration estimates. I can withdraw this consent in Settings without deleting my account." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich willige ausdrücklich in die Verarbeitung von Alter, Gewicht, Größe, Aktivität, Ernährungspräferenzen und Trinkprotokollen für personalisierte Schätzungen ein. Ich kann die Einwilligung in den Einstellungen ohne Kontolöschung widerrufen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consiento explícitamente el tratamiento de mi edad, peso, altura, actividad, preferencias y registros de hidratación para estimaciones personalizadas. Puedo retirar el consentimiento en Ajustes sin borrar mi cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je consens explicitement au traitement de mon âge, poids, taille, activité, préférences et données d’hydratation pour des estimations personnalisées. Je peux retirer mon consentement dans les réglages sans supprimer mon compte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acconsento esplicitamente al trattamento di età, peso, altezza, attività, preferenze e registri di idratazione per stime personalizzate. Posso revocare il consenso nelle impostazioni senza eliminare l’account."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyrażam wyraźną zgodę na przetwarzanie wieku, masy, wzrostu, aktywności, preferencji i zapisów nawodnienia dla spersonalizowanych szacunków. Mogę wycofać zgodę w ustawieniach bez usuwania konta."
+          }
+        }
+      }
+    },
+    "I have checked my health profile values" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich habe meine Gesundheitsprofilwerte geprüft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "He comprobado los datos de mi perfil de salud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J’ai vérifié les données de mon profil santé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ho controllato i dati del mio profilo sanitario"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprawdziłem(-am) dane profilu zdrowotnego"
+          }
+        }
+      }
+    },
     "If your BMI is 25 or higher, the NCEŻ 30 ml/kg estimate needs an appropriate reference weight. Enter one only if advised by a clinician or dietitian; leave blank if you do not have one." : {
       "localizations" : {
         "de" : {
@@ -12811,6 +13359,7 @@
       }
     },
     "In this version, the app needs your health data to work. To withdraw your consent, delete your account. Your data will be removed." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13951,36 +14500,36 @@
         }
       }
     },
-    "Macro amounts are broad acceptable ranges, not exact personal prescriptions. Diet preferences and weight goal do not change these physiological estimates." : {
+    "Macro ranges use age-based percentages. Gram amounts follow the displayed energy target. Diet preferences do not change these percentages." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Makronährstoffmengen sind breite akzeptable Bereiche, keine exakten persönlichen Vorgaben. Ernährungspräferenzen und Gewichtsziele verändern diese physiologischen Schätzungen nicht."
+            "value" : "Die Makronährstoffbereiche verwenden altersabhängige Prozentsätze. Die Grammangaben folgen dem angezeigten Energieziel. Ernährungspräferenzen ändern diese Prozentsätze nicht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las cantidades de macronutrientes son intervalos amplios aceptables, no prescripciones personales exactas. Las preferencias dietéticas y el objetivo de peso no modifican estas estimaciones fisiológicas."
+            "value" : "Los intervalos de macronutrientes usan porcentajes según la edad. Los gramos dependen del objetivo energético mostrado. Las preferencias alimentarias no cambian estos porcentajes."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les quantités de macronutriments sont des plages acceptables générales, pas des prescriptions personnelles exactes. Les préférences alimentaires et l’objectif de poids ne modifient pas ces estimations physiologiques."
+            "value" : "Les plages de macronutriments utilisent des pourcentages liés à l’âge. Les quantités en grammes suivent l’objectif énergétique affiché. Les préférences alimentaires ne modifient pas ces pourcentages."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le quantità di macronutrienti sono ampi intervalli accettabili, non prescrizioni personali esatte. Preferenze alimentari e obiettivo di peso non modificano queste stime fisiologiche."
+            "value" : "Gli intervalli dei macronutrienti usano percentuali basate sull’età. Le quantità in grammi seguono l’obiettivo energetico mostrato. Le preferenze alimentari non cambiano queste percentuali."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ilości makroskładników to szerokie akceptowalne zakresy, a nie dokładne indywidualne zalecenia. Preferencje żywieniowe i cel masy ciała nie zmieniają tych szacunków fizjologicznych."
+            "value" : "Zakresy makroskładników wykorzystują wartości procentowe zależne od wieku. Ilości w gramach wynikają z wyświetlanego celu energetycznego. Preferencje żywieniowe nie zmieniają tych procentów."
           }
         }
       }
@@ -15602,6 +16151,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dla tego profilu nie ma ogólnej wartości referencyjnej wody. Nadal możesz zapisywać napoje."
+          }
+        }
+      }
+    },
+    "No goal adjustment is available for this profile. Macro ranges use maintenance energy." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dieses Profil ist keine Zielanpassung verfügbar. Die Bereiche beruhen auf dem Erhaltungsbedarf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ajuste para este perfil. Los rangos usan la energía de mantenimiento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun ajustement n’est disponible pour ce profil. Les plages utilisent l’énergie de maintien."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun adeguamento disponibile per questo profilo. Gli intervalli usano l’energia di mantenimento."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dla tego profilu nie ma dostosowania celu. Zakresy opierają się na energii podtrzymującej masę ciała."
           }
         }
       }
@@ -18332,6 +18915,40 @@
         }
       }
     },
+    "Protein preferences alone do not establish a clinical protein target. Standard ranges are shown." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proteinpräferenzen allein bestimmen kein klinisches Proteinziel. Standardbereiche werden angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las preferencias no establecen un objetivo clínico de proteína. Se muestran rangos estándar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces préférences ne définissent pas une cible clinique de protéines. Les plages standard sont affichées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le preferenze non definiscono un obiettivo clinico di proteine. Sono mostrati gli intervalli standard."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same preferencje nie określają klinicznego celu białka. Wyświetlane są standardowe zakresy."
+          }
+        }
+      }
+    },
     "Purchased" : {
       "localizations" : {
         "de" : {
@@ -20347,7 +20964,42 @@
         }
       }
     },
+    "Retry health data cleanup" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereinigung der Gesundheitsdaten erneut versuchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar la eliminación de datos de salud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer la suppression des données de santé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riprova la rimozione dei dati sanitari"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponów usuwanie danych zdrowotnych"
+          }
+        }
+      }
+    },
     "Review your age, measurements, activity and dietary preferences. General estimates stay disabled until you check your profile and enable them." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20388,6 +21040,7 @@
       }
     },
     "Review your health profile" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23100,6 +23753,40 @@
         }
       }
     },
+    "The change or cleanup could not be confirmed. Check your connection and retry in Privacy & Security." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderung oder Bereinigung konnte nicht bestätigt werden. Prüfe die Verbindung und versuche es unter Datenschutz und Sicherheit erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo confirmar el cambio o la eliminación. Comprueba la conexión y reintenta en Privacidad y seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de confirmer la modification ou la suppression. Vérifiez la connexion et réessayez dans Confidentialité et sécurité."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile confermare la modifica o la rimozione. Controlla la connessione e riprova in Privacy e sicurezza."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się potwierdzić zmiany lub usunięcia. Sprawdź połączenie i ponów w sekcji Prywatność i bezpieczeństwo."
+          }
+        }
+      }
+    },
     "The email or password is incorrect." : {
       "comment" : "User-facing message for a categorized Firebase Authentication failure.",
       "extractionState" : "stale",
@@ -25558,6 +26245,7 @@
       }
     },
     "Update your date of birth to an age of 16 or older before continuing." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25988,6 +26676,40 @@
         }
       }
     },
+    "Vegan diets need reliable vitamin B12 sources. Check calcium, iodine, iron, vitamin D and selenium intake too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vegane Ernährung braucht verlässliche Vitamin-B12-Quellen. Auch Calcium, Jod, Eisen, Vitamin D und Selen beachten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dieta vegana necesita fuentes fiables de vitamina B12. Revisa también calcio, yodo, hierro, vitamina D y selenio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une alimentation végétalienne nécessite des sources fiables de B12. Vérifiez aussi calcium, iode, fer, vitamine D et sélénium."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dieta vegana richiede fonti affidabili di B12. Verifica anche calcio, iodio, ferro, vitamina D e selenio."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieta wegańska wymaga wiarygodnych źródeł B12. Zwróć też uwagę na wapń, jod, żelazo, witaminę D i selen."
+          }
+        }
+      }
+    },
     "Vegetables" : {
       "localizations" : {
         "de" : {
@@ -26053,6 +26775,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wegetariańska"
+          }
+        }
+      }
+    },
+    "Vegetarian diets may need extra attention to iron and vitamin B12 sources." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei vegetarischer Ernährung auf Eisen- und Vitamin-B12-Quellen achten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En dietas vegetarianas conviene prestar atención al hierro y la vitamina B12."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En alimentation végétarienne, surveillez les sources de fer et de B12."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nelle diete vegetariane presta attenzione a ferro e vitamina B12."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "W diecie wegetariańskiej warto zwrócić uwagę na źródła żelaza i B12."
           }
         }
       }
@@ -26471,6 +27227,7 @@
       }
     },
     "We couldn't save your consent. No health estimates are available until this is saved." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27088,6 +27845,40 @@
         }
       }
     },
+    "When avoiding gluten, check iron, folate and B vitamin sources. Gluten-free labels do not establish nutritional adequacy." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei glutenfreier Ernährung Eisen, Folat und B-Vitamine beachten. Glutenfrei bedeutet nicht automatisch nährstoffreich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al evitar gluten, revisa las fuentes de hierro, folato y vitaminas B. La etiqueta sin gluten no garantiza una nutrición adecuada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans gluten, vérifiez les sources de fer, folates et vitamines B. L’étiquette ne garantit pas l’équilibre nutritionnel."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senza glutine verifica le fonti di ferro, folati e vitamine B. L’etichetta non garantisce l’adeguatezza nutrizionale."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unikając glutenu, sprawdzaj źródła żelaza, folianów i witamin B. Oznaczenie bez glutenu nie gwarantuje odpowiedniej wartości odżywczej."
+          }
+        }
+      }
+    },
     "Whole milk 88.13 g, 2% milk 89.21 g, almond milk 96.54 g water per 100 g." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -27336,6 +28127,40 @@
         }
       }
     },
+    "You can enable health data processing in Settings. Your account remains active." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verarbeitung von Gesundheitsdaten kann in den Einstellungen aktiviert werden. Dein Konto bleibt aktiv."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes activar el tratamiento de datos de salud en Ajustes. Tu cuenta sigue activa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pouvez activer le traitement des données de santé dans les réglages. Votre compte reste actif."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puoi attivare il trattamento dei dati sanitari nelle impostazioni. Il tuo account resta attivo."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przetwarzanie danych zdrowotnych możesz włączyć w ustawieniach. Konto pozostaje aktywne."
+          }
+        }
+      }
+    },
     "You can plan the same recipe more than once. Add this as a separate meal?" : {
       "localizations" : {
         "de" : {
@@ -27444,6 +28269,40 @@
         }
       }
     },
+    "Your health profile and hydration history will be removed. Your account, recipes and shopping lists will remain." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Gesundheitsprofil und Trinkverlauf werden gelöscht. Konto, Rezepte und Einkaufslisten bleiben erhalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminarán tu perfil de salud y el historial de hidratación. Tu cuenta, recetas y listas de compra permanecerán."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre profil santé et votre historique d’hydratation seront supprimés. Votre compte, vos recettes et listes resteront."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il profilo sanitario e la cronologia di idratazione saranno rimossi. Account, ricette e liste resteranno."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil zdrowotny i historia nawodnienia zostaną usunięte. Konto, przepisy i listy zakupów pozostaną."
+          }
+        }
+      }
+    },
     "Your meal plan changes were saved." : {
       "localizations" : {
         "de" : {
@@ -27519,6 +28378,7 @@
       }
     },
     "Your privacy and health data" : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {

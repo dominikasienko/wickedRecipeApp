@@ -48,6 +48,19 @@ class WaterManager {
     @ObservationIgnored private var cachedAnalytics: (key: HydrationAnalyticsCacheKey, value: HydrationAnalyticsSnapshot)?
     @ObservationIgnored private var cachedTodayEntries: (key: WaterTodayEntriesCacheKey, entries: [WaterEntry])?
     private var hasClearedLocalData = false
+    private(set) var healthProcessingEnabled: Bool
+
+    func setHealthProcessingEnabled(_ enabled: Bool) {
+        guard enabled != healthProcessingEnabled else { return }
+        healthProcessingEnabled = enabled
+        if enabled {
+            hasClearedLocalData = false
+            startListeningForRecords()
+        } else {
+            clearLocalData()
+            pendingEntries = [:]
+        }
+    }
     private var pendingEntries: [UUID: PendingEntry] = [:]
 
     private(set) var currentDate: Date
@@ -96,14 +109,16 @@ class WaterManager {
 
     init(
         userId: String,
+        healthProcessingEnabled: Bool = false,
         calendar: Calendar = .autoupdatingCurrent,
         now: @escaping () -> Date = { Date() }
     ) {
         self.userId = userId
+        self.healthProcessingEnabled = healthProcessingEnabled
         self.calendar = calendar
         self.now = now
         self.currentDate = now()
-        startListeningForRecords()
+        if healthProcessingEnabled { startListeningForRecords() }
     }
 
     deinit {
@@ -140,7 +155,7 @@ class WaterManager {
                 .sorted { ($0.id ?? "") > ($1.id ?? "") }
 
             DispatchQueue.main.async {
-                guard self.listenerRegistration != nil else { return }
+                guard self.healthProcessingEnabled, self.listenerRegistration != nil else { return }
                 self.allRecords = self.applyingPendingEntries(to: records)
                 self.markAnalyticsChanged()
             }
@@ -150,6 +165,7 @@ class WaterManager {
     /// Performs an explicit refresh for the Settings screen. Live snapshots remain the
     /// primary source of truth; an older one-shot read cannot replace a newer listener event.
     func loadHistoricalRecords() async {
+        guard healthProcessingEnabled else { return }
         let revisionAtStart = await MainActor.run { analyticsRevision }
         let collectionRef = db.collection("users").document(userId)
             .collection("waterRecords")
@@ -160,7 +176,7 @@ class WaterManager {
                 .sorted { ($0.id ?? "") > ($1.id ?? "") }
 
             await MainActor.run {
-                guard analyticsRevision == revisionAtStart else { return }
+                guard healthProcessingEnabled, analyticsRevision == revisionAtStart else { return }
                 allRecords = applyingPendingEntries(to: records)
                 markAnalyticsChanged()
             }
@@ -172,6 +188,7 @@ class WaterManager {
     // MARK: - Firestore actions
 
     func addLog(amountMl: Double, beverage: HydrationDrinkSelection) async throws {
+        guard healthProcessingEnabled else { throw WaterEntryMutationError.unauthenticated }
         guard amountMl.isFinite, amountMl > 0 else {
             throw NSError(
                 domain: "WaterManagerError",
@@ -226,6 +243,7 @@ class WaterManager {
     }
 
     func updateEntry(_ entry: WaterEntry) async throws {
+        guard healthProcessingEnabled else { throw WaterEntryMutationError.unauthenticated }
         try validateEntryMutation(entry)
         let sourceDocumentIDs = await MainActor.run {
             allRecords.filter { $0.entries.contains(where: { $0.id == entry.id }) }
@@ -287,6 +305,7 @@ class WaterManager {
     }
 
     func deleteEntry(id entryID: UUID) async throws {
+        guard healthProcessingEnabled else { throw WaterEntryMutationError.unauthenticated }
         guard Auth.auth().currentUser?.uid == userId else {
             throw WaterEntryMutationError.unauthenticated
         }
@@ -364,6 +383,7 @@ class WaterManager {
     }
 
     private func removeEntries(on date: Date) async throws {
+        guard healthProcessingEnabled else { throw WaterEntryMutationError.unauthenticated }
         let collectionRef = db.collection("users").document(userId)
             .collection("waterRecords")
         let snapshot = try await collectionRef.getDocuments()
@@ -455,6 +475,7 @@ class WaterManager {
     }
 
     func deleteAllWaterRecords() async throws {
+        guard healthProcessingEnabled else { throw WaterEntryMutationError.unauthenticated }
         guard Auth.auth().currentUser?.uid == userId else {
             throw NSError(domain: "WaterManagerError", code: 403)
         }

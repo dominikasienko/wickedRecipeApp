@@ -38,6 +38,9 @@ const profile = (uid) => ({
   gender: 'other',
   activityLevel: 'inactive',
   selectedDiets: [],
+  healthDataConsentAt: new Date(),
+  ageEligibilityConfirmedAt: new Date(),
+  privacyPolicyVersion: '2026-10-21',
   createdAt: serverTimestamp(),
   updatedAt: serverTimestamp()
 });
@@ -96,6 +99,98 @@ describe('Firebase ownership and data validation rules', function () {
     await assertFails(uploadBytes(ref(storage, 'users/user-a/profile.jpg'), new Uint8Array([255, 216, 255]), {
       contentType: 'image/jpeg'
     }));
+  });
+
+  it('allows basic accounts and a one-time owner age confirmation without health consent', async function () {
+    const db = testEnv.authenticatedContext('user-a').firestore();
+    const ref = doc(db, 'users/user-a');
+    await assertSucceeds(setDoc(ref, {
+      uid: 'user-a', firstName: 'Test', lastName: 'User',
+      createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+    }));
+    await assertSucceeds(updateDoc(ref, {
+      accountAgeConfirmedAt: serverTimestamp(), updatedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(ref, {
+      accountAgeConfirmedAt: new Date(), updatedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(ref, {
+      weight: 70, updatedAt: serverTimestamp()
+    }));
+  });
+
+  it('prevents clients restoring consent or writing hydration after withdrawal', async function () {
+    const owner = testEnv.authenticatedContext('user-a').firestore();
+    const other = testEnv.authenticatedContext('user-b').firestore();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'users/user-a'), {
+        uid: 'user-a', firstName: 'Test', lastName: 'User',
+        healthConsentRevision: 1, healthConsentWithdrawnAt: new Date(),
+        healthCleanupPending: false, privacyPolicyVersion: '2026-10-21',
+        createdAt: new Date(), updatedAt: new Date()
+      });
+    });
+    const ref = doc(owner, 'users/user-a');
+    await assertSucceeds(updateDoc(ref, { firstName: 'Updated', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, {
+      healthDataConsentAt: new Date(), ageEligibilityConfirmedAt: new Date(),
+      updatedAt: serverTimestamp()
+    }));
+    await assertFails(updateDoc(ref, {
+      weight: 70, profileWriteRevision: 0, updatedAt: serverTimestamp()
+    }));
+    await assertFails(setDoc(doc(owner, 'users/user-a/waterRecords/day'), {
+      userId: 'user-a', entries: [], amountMl: 0, timestamp: new Date()
+    }));
+    await assertFails(getDoc(doc(owner, 'users/user-a/waterRecords/day')));
+    await assertFails(updateDoc(doc(other, 'users/user-a'), {
+      firstName: 'Intruder', updatedAt: serverTimestamp()
+    }));
+  });
+
+  it('allows basic edits after consent is granted before health details are entered', async function () {
+    const owner = testEnv.authenticatedContext('user-a').firestore();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'users/user-a'), {
+        uid: 'user-a', firstName: 'Test', lastName: 'User',
+        healthConsentRevision: 1, healthCleanupPending: false,
+        healthDataConsentAt: new Date(), ageEligibilityConfirmedAt: new Date(),
+        privacyPolicyVersion: '2026-10-21', accountAgeConfirmedAt: new Date(),
+        createdAt: new Date(), updatedAt: new Date()
+      });
+    });
+    const ref = doc(owner, 'users/user-a');
+    await assertSucceeds(updateDoc(ref, { firstName: 'Updated', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { healthDataConsentAt: new Date(), updatedAt: serverTimestamp() }));
+  });
+
+  it('allows positive hydration amounts only with active consent and within bounds', async function () {
+    const owner = testEnv.authenticatedContext('user-a').firestore();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'users/user-a'), {
+        ...profile('user-a'), healthConsentRevision: 1, healthCleanupPending: false
+      });
+    });
+    const ref = doc(owner, 'users/user-a/waterRecords/2026-12-22');
+    const record = { userId: 'user-a', entries: [], amountMl: 250, timestamp: new Date() };
+    await assertSucceeds(setDoc(ref, record));
+    await assertFails(setDoc(ref, { ...record, amountMl: 20001 }));
+    await assertFails(setDoc(ref, { ...record, amountMl: -1 }));
+  });
+
+  it('requires the current consent revision for health profile edits', async function () {
+    const owner = testEnv.authenticatedContext('user-a').firestore();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'users/user-a'), {
+        ...profile('user-a'), healthConsentRevision: 2, healthCleanupPending: false,
+        healthDataConsentAt: new Date(), ageEligibilityConfirmedAt: new Date(),
+        privacyPolicyVersion: '2026-10-21'
+      });
+    });
+    const ref = doc(owner, 'users/user-a');
+    await assertFails(updateDoc(ref, { weight: 75, profileWriteRevision: 1, updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(ref, { weight: 75, profileWriteRevision: 2, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { healthConsentRevision: 3, updatedAt: serverTimestamp() }));
   });
 
   it('allows profile owners and rejects UID changes and unexpected fields', async function () {

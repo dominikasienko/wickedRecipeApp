@@ -73,6 +73,7 @@ struct ProfileView: View {
                         .listRowBackground(Color.clear)
                         .padding(.vertical, 20)
                         
+                        if profile.hasCurrentHealthConsent && profile.hasEnteredHealthProfile {
                         Section("Personal and Health Data") {
                             DetailRow(title: AppLocalization.key("Date of Birth"), value: .date(profile.dateOfBirth), icon: "calendar")
                             DetailRow(
@@ -126,6 +127,13 @@ struct ProfileView: View {
                         .foregroundStyle(.white)
                         
                         NutritionalGoalsSection(profile: profile)
+                        } else if profile.hasCurrentHealthConsent {
+                            Text(AppLocalization.key("Your profile needs review before health estimates can be used."))
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text(AppLocalization.key("You can enable health data processing in Settings. Your account remains active."))
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .scrollContentBackground(.hidden)
                     .listStyle(.insetGrouped)
@@ -203,7 +211,9 @@ struct NutritionalGoalsSection: View {
         Section(AppLocalization.key("Estimated energy and macro ranges")) {
             if let macros = profile.calculateMacrosIfProfileComplete() {
                 HStack {
-                    Text(AppLocalization.key("Estimated maintenance energy (EER)"))
+                    Text(profile.goalEnergyTargetKcal() != nil
+                         ? AppLocalization.key("Goal-specific daily energy target")
+                         : AppLocalization.key("Energy used for macro ranges"))
                         .font(.headline)
                         .foregroundStyle(Color.glindaPink)
                     Spacer()
@@ -232,10 +242,19 @@ struct NutritionalGoalsSection: View {
                 .font(.subheadline)
                 .padding(.top, 5)
                 
-                Text(AppLocalization.key("Energy is an estimate for weight maintenance, not a weight-loss or weight-gain prescription."))
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.75))
-                    .padding(.top, 2)
+                if let maintenance = profile.calculateEstimatedEnergyRequirementKcal() {
+                    LabeledContent(AppLocalization.key("Estimated maintenance energy (EER)"), value: "\(Int(maintenance.rounded())) kcal")
+                }
+                if profile.goalEnergyTargetKcal() != nil {
+                    Text(AppLocalization.key("Goal target is an initial estimate. Actual needs and weight changes vary."))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text(AppLocalization.key("No goal adjustment is available for this profile. Macro ranges use maintenance energy."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(profile.dietaryGuidance, id: \.self) { guidance in
+                    Text(guidance.message).font(.caption).foregroundStyle(.secondary)
+                }
             } else {
                 Text(AppLocalization.key("No energy estimate is available. Check your measurements, sex category, activity category, age, and general-estimate eligibility."))
                     .font(.subheadline)
@@ -302,7 +321,7 @@ struct NutritionalGoalsSection: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(AppLocalization.key("Energy uses the 2023 NASEM Estimated Energy Requirement equations. They estimate maintenance needs from age, height, weight, sex category, and overall activity; individual error is expected."))
                     Text(AppLocalization.key("The NASEM equations were developed for U.S. and Canadian populations and have not been calibrated specifically for Polish users. Activity categories describe the whole day, not workout count."))
-                    Text(AppLocalization.key("Macro amounts are broad acceptable ranges, not exact personal prescriptions. Diet preferences and weight goal do not change these physiological estimates."))
+                    Text(AppLocalization.key("Macro ranges use age-based percentages. Gram amounts follow the displayed energy target. Diet preferences do not change these percentages."))
                     Link(AppLocalization.key("NASEM 2023 energy equations"), destination: URL(string: "https://www.nationalacademies.org/read/26818/chapter/7")!)
                     Link(AppLocalization.key("National Academies macronutrient ranges"), destination: URL(string: "https://www.nationalacademies.org/read/27957/chapter/5")!)
                 }

@@ -19,9 +19,64 @@ struct KeyboardEditingControls: ViewModifier {
     }
 }
 
+private struct InlineKeyboardDismissalKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    fileprivate var inlineKeyboardDismissal: Bool {
+        get { self[InlineKeyboardDismissalKey.self] }
+        set { self[InlineKeyboardDismissalKey.self] = newValue }
+    }
+}
+
+/// Keeps the editor's dismissal control in the same safe area as its content,
+/// including when a hardware keyboard is connected.
+private struct EditorKeyboardControls: ViewModifier {
+    @State private var isEditing = false
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.inlineKeyboardDismissal, true)
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isEditing {
+                    HStack {
+                        Spacer()
+                        Button("Done", action: dismissEditingKeyboard)
+                            .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.capsule)
+                            .tint(.wickedGreen)
+                            .accessibilityIdentifier("keyboard.dismiss")
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .background(Color.darkBackground)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { _ in
+                isEditing = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { _ in
+                isEditing = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidEndEditingNotification)) { _ in
+                isEditing = false
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidEndEditingNotification)) { _ in
+                isEditing = false
+            }
+            .onDisappear { isEditing = false }
+    }
+}
+
 extension View {
     func keyboardEditingControls() -> some View {
         modifier(KeyboardEditingControls())
+    }
+
+    func editorKeyboardControls() -> some View {
+        modifier(EditorKeyboardControls())
     }
 }
 
@@ -56,7 +111,9 @@ struct NativeTextField: UIViewRepresentable {
     func makeUIView(context: Context) -> UITextField {
         let textField = UITextField(frame: .zero)
         textField.delegate = context.coordinator
-        textField.inputAccessoryView = makeKeyboardDismissToolbar()
+        if !context.environment.inlineKeyboardDismissal {
+            textField.inputAccessoryView = makeKeyboardDismissToolbar()
+        }
         textField.text = text
         textField.textColor = textColor
         textField.tintColor = .systemGreen
@@ -134,6 +191,7 @@ struct NativeTextField: UIViewRepresentable {
 
 struct NativeTextView: UIViewRepresentable {
     @Binding var text: String
+    var minimumHeight: CGFloat = 0
     var textColor: UIColor = .white
     var font: UIFont = .preferredFont(forTextStyle: .body)
     var autocorrectionType: UITextAutocorrectionType = .default
@@ -142,7 +200,10 @@ struct NativeTextView: UIViewRepresentable {
     func makeUIView(context: Context) -> UITextView {
         let textView = UITextView(frame: .zero)
         textView.delegate = context.coordinator
-        textView.inputAccessoryView = makeKeyboardDismissToolbar()
+        if !context.environment.inlineKeyboardDismissal {
+            textView.inputAccessoryView = makeKeyboardDismissToolbar()
+        }
+
         textView.text = text
         textView.textColor = textColor
         textView.font = font
@@ -151,15 +212,16 @@ struct NativeTextView: UIViewRepresentable {
         textView.autocorrectionType = autocorrectionType
         textView.autocapitalizationType = autocapitalizationType
         textView.isScrollEnabled = false
+        textView.contentInsetAdjustmentBehavior = .never
         textView.textContainerInset = UIEdgeInsets(top: 8, left: 2, bottom: 8, right: 2)
         textView.textContainer.lineFragmentPadding = 0
         return textView
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
-        guard let width = proposal.width, width > 0 else { return nil }
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
         let size = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: width, height: size.height)
+        return CGSize(width: width, height: max(minimumHeight, size.height))
     }
 
     func updateUIView(_ uiView: UITextView, context: Context) {

@@ -3,3 +3,7 @@
 *.xcuserstate
 DerivedData/
 .DS_Store
+
+# Local Firebase build artifacts
+**/node_modules/
+functions/lib/

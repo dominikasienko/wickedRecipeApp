@@ -189,6 +189,56 @@ final class RecipePlannerIOSTests: XCTestCase {
         )
     }
 
+    func testGoalTargetsRemainSeparateFromMaintenance() throws {
+        var profile = makeProfile(age: 30, sex: "man", activity: "inactive", weight: 85, height: 175)
+        let maintenance = try XCTUnwrap(profile.calculateEstimatedEnergyRequirementKcal())
+        profile.weightGoal = "maintain"
+        XCTAssertEqual(try XCTUnwrap(profile.goalEnergyTargetKcal()), maintenance, accuracy: 0.01)
+        profile.weightGoal = "lose"
+        XCTAssertEqual(try XCTUnwrap(profile.goalEnergyTargetKcal()), maintenance - 600, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(profile.calculateMacrosIfProfileComplete()).totalCalories, Int((maintenance - 600).rounded()))
+        profile.weight = 70
+        profile.weightGoal = "gain"
+        let newMaintenance = try XCTUnwrap(profile.calculateEstimatedEnergyRequirementKcal())
+        XCTAssertEqual(try XCTUnwrap(profile.goalEnergyTargetKcal()), newMaintenance + 300, accuracy: 0.01)
+        profile.weightGoal = "lose"
+        XCTAssertNil(profile.goalEnergyTargetKcal(), "No automatic deficit at normal BMI.")
+        profile.weightGoal = "gain"
+        profile.dateOfBirth = Calendar.current.date(byAdding: .year, value: -17, to: Date())!
+        XCTAssertNil(profile.goalEnergyTargetKcal(), "No adult adjustment for adolescents.")
+        profile.weightGoal = nil
+        XCTAssertNil(profile.goalEnergyTargetKcal())
+    }
+
+    func testDietGuidanceCombinesWithoutChangingMaintenanceOrHydration() throws {
+        var profile = makeProfile(age: 30, sex: "woman", activity: "active", weight: 65, height: 165)
+        let energy = try XCTUnwrap(profile.calculateEstimatedEnergyRequirementKcal())
+        let water = profile.hydrationAssessment()?.dailyFluidEstimate
+        XCTAssertTrue(profile.dietaryGuidance.isEmpty)
+        profile.selectedDiets = ["vegan", "vegetarian", "glutenFree", "highProtein", "lowProtein", "highFiber", "easyDigest"]
+        XCTAssertEqual(profile.dietaryGuidance, [.vegan, .glutenFree, .conflictingProtein, .fiber, .digestibility])
+        XCTAssertEqual(try XCTUnwrap(profile.calculateEstimatedEnergyRequirementKcal()), energy, accuracy: 0.01)
+        XCTAssertEqual(profile.hydrationAssessment()?.dailyFluidEstimate, water)
+        profile.selectedDiets = ["vegetarian"]
+        XCTAssertEqual(profile.dietaryGuidance, [.vegetarian])
+        profile.selectedDiets = []
+        XCTAssertTrue(profile.dietaryGuidance.isEmpty)
+    }
+
+    func testWithdrawnProfileDecodesWithoutHealthFieldsAndCannotCalculate() throws {
+        let data = try JSONSerialization.data(withJSONObject: [
+            "uid": "test", "firstName": "Test", "lastName": "User",
+            "healthConsentRevision": 1, "healthConsentWithdrawnAt": 1000.0,
+            "healthCleanupPending": false, "privacyPolicyVersion": LegalLinks.privacyPolicyVersion
+        ])
+        let profile = try JSONDecoder().decode(UserProfile.self, from: data)
+        XCTAssertFalse(profile.hasCurrentHealthConsent)
+        XCTAssertFalse(profile.isHealthProfileComplete)
+        XCTAssertNil(profile.calculateEstimatedEnergyRequirementKcal())
+        XCTAssertNil(profile.calculateMacrosIfProfileComplete())
+        XCTAssertNil(profile.hydrationAssessment())
+    }
+
     func testUnsupportedOrIneligibleProfilesDoNotReceivePersonalizedTargets() {
         let unsupported = makeProfile(age: 30, sex: "other", activity: "active", weight: 70, height: 175)
         XCTAssertNil(unsupported.calculateEstimatedEnergyRequirementKcal())

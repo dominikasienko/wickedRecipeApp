@@ -20,8 +20,8 @@ private struct InstructionRowEditor: View {
                 .padding(.top, 12)
                 .frame(width: 25)
             
-            NativeTextView(text: $instruction)
-                .frame(minHeight: 80)
+            NativeTextView(text: $instruction, minimumHeight: 80)
+                .frame(minHeight: 80, alignment: .topLeading)
                 .background(Color.white.opacity(0.05))
                 .cornerRadius(8)
             

@@ -130,8 +130,8 @@ struct AddRecipeView: View {
                     .listRowSeparatorTint(Color.white.opacity(0.3))
                 
                 Section("Notes / Tips (Optional)") {
-                    NativeTextView(text: $notes)
-                        .frame(minHeight: 100)
+                    NativeTextView(text: $notes, minimumHeight: 100)
+                        .frame(minHeight: 100, alignment: .topLeading)
                         .background(Color.black.opacity(0.1))
                         .cornerRadius(8)
                 }
@@ -164,7 +164,7 @@ struct AddRecipeView: View {
             .scrollContentBackground(.hidden)
             .listStyle(.grouped)
             .wickedReadableWidth(900)
-            .keyboardEditingControls()
+            .editorKeyboardControls()
             
         }
         .navigationTitle("Add Recipe")

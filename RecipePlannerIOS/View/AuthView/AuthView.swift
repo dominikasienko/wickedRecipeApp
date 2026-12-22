@@ -21,6 +21,8 @@ struct AuthView: View {
     @State private var deletionInProgress = false
     @State private var flowError: LocalizedStringKey?
     @State private var showFlowError = false
+    @State private var confirmsAccountAge = false
+    @State private var confirmingAccountAge = false
 
     var body: some View {
         Group {
@@ -30,6 +32,14 @@ struct AuthView: View {
                 LoginView()
                     .environment(authManager)
                     .environment(profileManager)
+            }
+        }
+        .onChange(of: profileManager.userProfile?.hasCurrentHealthConsent) { _, consent in
+            let enabled = consent == true
+            waterManager?.setHealthProcessingEnabled(enabled)
+            if !enabled {
+                UserDefaults.standard.set(false, forKey: "waterReminderEnabled")
+                notificationManager.cancelAllWaterReminders()
             }
         }
         .onChange(of: authManager.user?.uid) { _, userID in
@@ -91,17 +101,26 @@ struct AuthView: View {
            let waterManager,
            let mealPlanManager,
            let profile = profileManager.userProfile {
-            if requiresConsent(for: profile) {
-                HealthDataConsentGate(
-                    profileAgeEligible: AgeEligibility.isEligible(dateOfBirth: profile.dateOfBirth),
-                    isReviewingDefaultProfile: (profileManager.didCreateDefaultProfile && isGoogleAccount)
-                        || !AgeEligibility.isEligible(dateOfBirth: profile.dateOfBirth),
-                    onAccept: acceptHealthConsent,
-                    onReviewProfile: { showProfileReview = true },
-                    onSignOut: signOut,
-                    onDeleteAccount: { showingDeleteAccountAlert = true },
-                    isDeletingAccount: deletionInProgress
-                )
+            if !profile.hasAccountAgeConfirmation {
+                VStack(spacing: 20) {
+                    Toggle(AppLocalization.key("I confirm that I am at least 16 years old."), isOn: $confirmsAccountAge)
+                    Button(AppLocalization.key("Continue")) {
+                        Task {
+                            confirmingAccountAge = true
+                            defer { confirmingAccountAge = false }
+                            do {
+                                try await profileManager.confirmAccountAge()
+                            } catch {
+                                flowError = AppLocalization.key("An unknown error occurred.")
+                                showFlowError = true
+                            }
+                        }
+                    }
+                    .disabled(!confirmsAccountAge || confirmingAccountAge)
+                    Button(AppLocalization.key("Sign out"), action: signOut)
+                    Button(AppLocalization.key("Delete account")) { showingDeleteAccountAlert = true }
+                }
+                .padding()
             } else {
                 AppTabView()
                     .environment(authManager)
@@ -138,13 +157,6 @@ struct AuthView: View {
         authManager.usesPasswordProvider
     }
 
-    private func requiresConsent(for profile: UserProfile) -> Bool {
-        profile.healthDataConsentAt == nil
-            || profile.ageEligibilityConfirmedAt == nil
-            || profile.privacyPolicyVersion != LegalLinks.privacyPolicyVersion
-            || !AgeEligibility.isEligible(dateOfBirth: profile.dateOfBirth)
-    }
-
     private func loadAccountData(for userID: String) {
         guard !authManager.isCompletingRegistration,
               loadedUserID != userID,
@@ -165,9 +177,12 @@ struct AuthView: View {
         Task {
             do {
                 await userSettingsSyncManager.load(forUserID: userID)
-                let newWaterManager = WaterManager(userId: userID)
                 let newMealPlanManager = MealPlannerManager(userId: userID)
                 try await profileManager.fetchUserProfile(userId: userID)
+                let newWaterManager = WaterManager(
+                    userId: userID,
+                    healthProcessingEnabled: profileManager.userProfile?.hasCurrentHealthConsent == true
+                )
                 guard profileManager.userProfile != nil else {
                     throw NSError(domain: "AuthViewError", code: 1)
                 }
@@ -185,28 +200,6 @@ struct AuthView: View {
                 )
                 loadingUserID = nil
                 flowError = AppLocalization.key("We couldn't load your account data. Please check your connection and try again.")
-                showFlowError = true
-            }
-        }
-    }
-
-    private func acceptHealthConsent() {
-        guard var profile = profileManager.userProfile,
-              let userID = authManager.user?.uid else { return }
-
-        let consentTime = Date()
-        profile.ageEligibilityConfirmedAt = consentTime
-        profile.healthDataConsentAt = consentTime
-        profile.privacyPolicyVersion = LegalLinks.privacyPolicyVersion
-
-        Task {
-            do {
-                try await profileManager.saveUserProfile(profile: profile, uid: userID)
-                if profileManager.didCreateDefaultProfile && isGoogleAccount {
-                    showProfileReview = true
-                }
-            } catch {
-                flowError = AppLocalization.key("We couldn't save your consent. No health estimates are available until this is saved.")
                 showFlowError = true
             }
         }
@@ -270,125 +263,5 @@ struct AuthView: View {
         recipeManager.clearLocalData()
         shoppingListManager.clearLocalData()
         userSettingsSyncManager.stop()
-    }
-}
-
-private struct HealthDataConsentGate: View {
-    let profileAgeEligible: Bool
-    let isReviewingDefaultProfile: Bool
-    let onAccept: () -> Void
-    let onReviewProfile: () -> Void
-    let onSignOut: () -> Void
-    let onDeleteAccount: () -> Void
-    let isDeletingAccount: Bool
-
-    @State private var confirmsMinimumAge = false
-    @State private var consentsToHealthData = false
-
-    var body: some View {
-        ZStack {
-            Color.darkBackground.ignoresSafeArea()
-            RadialGradient(
-                colors: [Color.wickedGreen.opacity(0.2), .clear],
-                center: .topLeading,
-                startRadius: 0,
-                endRadius: 520
-            )
-            .ignoresSafeArea()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Image(systemName: "hand.raised.fill")
-                        .font(.system(size: 36, weight: .semibold))
-                        .foregroundStyle(Color.wickedGreen)
-
-                    Text(AppLocalization.key("Your privacy and health data"))
-                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
-                        .foregroundStyle(.white)
-
-                    Text(AppLocalization.key("Before the app processes health information, please confirm your age and give explicit consent. You can sign out or delete your account instead."))
-                        .font(.body)
-                        .foregroundStyle(.white.opacity(0.78))
-
-                    if isReviewingDefaultProfile {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text(AppLocalization.key("Your profile needs review before health estimates can be used."))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                            Text(AppLocalization.key("Review your age, measurements, activity and dietary preferences. General estimates stay disabled until you check your profile and enable them."))
-                                .font(.footnote)
-                                .foregroundStyle(.white.opacity(0.72))
-                            Button(action: onReviewProfile) {
-                                Label(AppLocalization.key("Review your health profile"), systemImage: "person.crop.circle")
-                                    .font(.subheadline.weight(.semibold))
-                            }
-                            .tint(Color.wickedGreen)
-                        }
-                        .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.white.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-
-                    Toggle(isOn: $confirmsMinimumAge) {
-                        Text(AppLocalization.key("I confirm that I am at least 16 years old."))
-                            .foregroundStyle(.white)
-                    }
-                    .tint(Color.wickedGreen)
-                    .accessibilityIdentifier("consent.minimumAge")
-
-                    Toggle(isOn: $consentsToHealthData) {
-                        VStack(alignment: .leading, spacing: 7) {
-                            Text(AppLocalization.key("Health data consent"))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                            Text(AppLocalization.key("I explicitly consent to processing my age, weight, height, activity, dietary preferences and hydration logs to calculate personalized nutrition and hydration estimates. I can withdraw this consent in Settings by permanently deleting my account and associated data."))
-                                .font(.footnote)
-                                .foregroundStyle(.white.opacity(0.72))
-                        }
-                    }
-                    .tint(Color.wickedGreen)
-                    .accessibilityIdentifier("consent.healthData")
-
-                    if !profileAgeEligible {
-                        Text(AppLocalization.key("Update your date of birth to an age of 16 or older before continuing."))
-                            .font(.footnote)
-                            .foregroundStyle(Color.glindaPink)
-                    }
-
-                    Link(AppLocalization.key("Read the Privacy Policy"), destination: LegalLinks.privacyPolicy)
-                        .font(.subheadline.weight(.semibold))
-                        .tint(Color.wickedGreen)
-
-                    Button(action: onAccept) {
-                        HStack {
-                            Text(AppLocalization.key("Continue"))
-                            if isDeletingAccount { ProgressView().tint(Color.darkBackground) }
-                        }
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(Color.darkBackground)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(Color.wickedGreen)
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                    .disabled(!confirmsMinimumAge || !consentsToHealthData || !profileAgeEligible || isDeletingAccount)
-                    .accessibilityIdentifier("consent.continue")
-
-                    HStack {
-                        Button(AppLocalization.key("Sign out"), action: onSignOut)
-                        Spacer()
-                        Button(AppLocalization.key("Delete account"), action: onDeleteAccount)
-                            .foregroundStyle(.red)
-                            .disabled(isDeletingAccount)
-                    }
-                    .font(.footnote.weight(.semibold))
-                    .tint(Color.white.opacity(0.82))
-                }
-                .padding(24)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
-            }
-        }
-        .preferredColorScheme(.dark)
     }
 }

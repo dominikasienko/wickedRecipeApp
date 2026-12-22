@@ -24,9 +24,18 @@ struct ProfileEditView: View {
     @State private var savingError: LocalizedStringKey?
     @State private var dismissAfterAlert = false
     @State private var isSaving = false
+    @State private var requiresInitialHealthReview: Bool
+    @State private var confirmedInitialHealthReview = false
 
     init(profile: UserProfile) {
-        _editableProfile = State(initialValue: profile.canonicalizedForStorage())
+        var initial = profile.canonicalizedForStorage()
+        if initial.hasCurrentHealthConsent && !HydrationCalculationService.supportedWeightRangeKg.contains(initial.weight) {
+            initial.dateOfBirth = Calendar.current.date(byAdding: .year, value: -25, to: Date()) ?? Date()
+            initial.weight = 70
+            initial.height = 170
+        }
+        _requiresInitialHealthReview = State(initialValue: profile.hasCurrentHealthConsent && !profile.hasEnteredHealthProfile)
+        _editableProfile = State(initialValue: initial)
         _referenceWeightInput = State(initialValue: profile.referenceWeightKg.map { String($0) } ?? "")
     }
 
@@ -47,6 +56,7 @@ struct ProfileEditView: View {
                 Section("Personal information") {
                     TextField("Name", text: $editableProfile.firstName)
                     TextField("Second name", text: $editableProfile.lastName)
+                    if editableProfile.hasCurrentHealthConsent {
                     DatePicker("Date of birth", selection: $editableProfile.dateOfBirth, displayedComponents: .date)
                     
                     Picker(AppLocalization.key("Sex category for estimate"), selection: $editableProfile.gender) {
@@ -57,9 +67,14 @@ struct ProfileEditView: View {
                     Text(AppLocalization.key("The energy equation uses male or female reference categories. No equation is applied to Other."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    }
                 }
                 
+                if editableProfile.hasCurrentHealthConsent {
                 Section("Parameters") {
+                    if requiresInitialHealthReview {
+                        Toggle(AppLocalization.key("I have checked my health profile values"), isOn: $confirmedInitialHealthReview)
+                    }
                     Stepper("Weight: \(editableProfile.weight, specifier: "%.1f") kg", value: $editableProfile.weight, in: 30...300, step: 0.1)
                     Stepper("Height: \(editableProfile.height, specifier: "%.0f") cm", value: $editableProfile.height, in: 120...250, step: 1)
                     
@@ -113,8 +128,16 @@ struct ProfileEditView: View {
                             }
                         }
                 }
+                }
             }
             .wickedReadableWidth(760)
+            .onChange(of: profileManager.userProfile?.hasCurrentHealthConsent) { _, consent in
+                if consent != true && editableProfile.hasCurrentHealthConsent {
+                    editableProfile = editableProfile.clearingLocalHealthData()
+                    referenceWeightInput = ""
+                    dismiss()
+                }
+            }
             .keyboardEditingControls()
             .navigationTitle("Edit profile")
             .toolbar {
@@ -165,6 +188,11 @@ struct ProfileEditView: View {
         isSaving = true
         defer { isSaving = false }
         
+        if editableProfile.hasCurrentHealthConsent {
+        guard !requiresInitialHealthReview || confirmedInitialHealthReview else {
+            savingError = AppLocalization.key("Your profile needs review before health estimates can be used.")
+            return
+        }
         if !AgeEligibility.isEligible(dateOfBirth: editableProfile.dateOfBirth) {
             savingError = AppLocalization.key("Date of birth must describe an age between 16 and 100.")
             return
@@ -193,6 +221,7 @@ struct ProfileEditView: View {
             editableProfile.referenceWeightKg = referenceWeight
         }
         
+        }
         do {
             var profileToSave = editableProfile
 

@@ -30,6 +30,11 @@ struct UserProfile: Codable, Identifiable {
     var ageEligibilityConfirmedAt: Date? = nil
     var healthDataConsentAt: Date? = nil
     var privacyPolicyVersion: String? = nil
+    var healthConsentRevision: Int? = nil
+    var healthConsentWithdrawnAt: Date? = nil
+    var healthCleanupPending: Bool? = nil
+    var profileWriteRevision: Int? = nil
+    var accountAgeConfirmedAt: Date? = nil
     
 // MARK: - CodingKeys do Mapowania Firestore
     enum CodingKeys: String, CodingKey {
@@ -37,6 +42,7 @@ struct UserProfile: Codable, Identifiable {
         case firstName, lastName, dateOfBirth, weight, referenceWeightKg, height, gender, activityLevel, selectedDiets, weightGoal, profileImageURL
         case canUseGeneralEstimates
         case ageEligibilityConfirmedAt, healthDataConsentAt, privacyPolicyVersion
+        case healthConsentRevision, healthConsentWithdrawnAt, healthCleanupPending, profileWriteRevision, accountAgeConfirmedAt
     }
 
     static func empty(userId: String) -> UserProfile {
@@ -55,6 +61,22 @@ struct UserProfile: Codable, Identifiable {
         )
     }
     
+    func clearingLocalHealthData() -> UserProfile {
+        var profile = self
+        profile.dateOfBirth = .distantPast
+        profile.weight = 0
+        profile.height = 0
+        profile.referenceWeightKg = nil
+        profile.gender = "other"
+        profile.activityLevel = ""
+        profile.selectedDiets = []
+        profile.weightGoal = nil
+        profile.canUseGeneralEstimates = nil
+        profile.ageEligibilityConfirmedAt = nil
+        profile.healthDataConsentAt = nil
+        return profile
+    }
+
     var age: Int {
         AgeEligibility.age(on: dateOfBirth)
     }
@@ -91,6 +113,16 @@ struct UserProfile: Codable, Identifiable {
         return profile
     }
     
+    var hasAccountAgeConfirmation: Bool {
+        accountAgeConfirmedAt != nil || ageEligibilityConfirmedAt != nil
+    }
+
+    var hasEnteredHealthProfile: Bool {
+        AgeEligibility.isEligible(dateOfBirth: dateOfBirth)
+            && HydrationCalculationService.supportedWeightRangeKg.contains(weight)
+            && HydrationCalculationService.supportedHeightRangeCm.contains(height)
+    }
+
     var isHealthProfileComplete: Bool {
         let hasValidWeight = HydrationCalculationService.supportedWeightRangeKg.contains(weight)
         let hasValidHeight = HydrationCalculationService.supportedHeightRangeCm.contains(height)
@@ -107,8 +139,9 @@ struct UserProfile: Codable, Identifiable {
             && hasActivity
     }
 
-    private var hasCurrentHealthConsent: Bool {
-        ageEligibilityConfirmedAt != nil
+    var hasCurrentHealthConsent: Bool {
+        healthConsentWithdrawnAt == nil && healthCleanupPending != true
+            && ageEligibilityConfirmedAt != nil
             && healthDataConsentAt != nil
             && privacyPolicyVersion == LegalLinks.privacyPolicyVersion
     }
@@ -205,6 +238,65 @@ struct UserProfile: Codable, Identifiable {
         )
     }
 
+    /// Initial planning estimate for eligible adults. Maintenance EER is unchanged.
+    /// NHS adult guidance suggests about 600 kcal less for adults with overweight
+    /// and 300–500 kcal more for gradual gain. These are starting estimates, not
+    /// predictions of weight change. Restrict automated advice to a conservative
+    /// population and leave low-energy plans to clinical services.
+    func goalEnergyTargetKcal() -> Double? {
+        guard let maintenance = calculateEstimatedEnergyRequirementKcal(),
+              let goal = weightGoal.map({ AppOptionCatalog.canonicalValue(for: $0, in: AppOptionCatalog.weightGoals) }) else { return nil }
+        if goal == "maintain" { return maintenance }
+        guard (19...64).contains(age) else { return nil }
+        let bmi = weight / pow(height / 100, 2)
+        switch goal {
+        case "lose":
+            let target = maintenance - 600
+            return bmi >= 25 && target > 1_200 ? target : nil
+        case "gain":
+            return (18.5..<25).contains(bmi) ? maintenance + 300 : nil
+        default:
+            return nil
+        }
+    }
+
+    /// Dietary preferences affect food-source guidance, not physiological EER
+    /// or AMDR. Multiple selections are combined by union in a stable order.
+    var dietaryGuidance: [DietaryGuidance] {
+        let diets = Set(selectedDiets.map { AppOptionCatalog.canonicalValue(for: $0, in: AppOptionCatalog.dietOptions) })
+        var guidance: [DietaryGuidance] = []
+        if diets.contains("vegan") {
+            guidance.append(.vegan)
+        } else if diets.contains("vegetarian") {
+            guidance.append(.vegetarian)
+        }
+        if diets.contains("glutenFree") { guidance.append(.glutenFree) }
+        if diets.contains("highProtein") && diets.contains("lowProtein") {
+            guidance.append(.conflictingProtein)
+        } else if diets.contains("highProtein") || diets.contains("lowProtein") {
+            guidance.append(.proteinPreference)
+        }
+        if diets.contains("highFiber") { guidance.append(.fiber) }
+        if diets.contains("easyDigest") { guidance.append(.digestibility) }
+        return guidance
+    }
+
+    enum DietaryGuidance: String {
+        case vegan, vegetarian, glutenFree, conflictingProtein, proteinPreference, fiber, digestibility
+
+        var message: LocalizedStringKey {
+            switch self {
+            case .vegan: return AppLocalization.key("Vegan diets need reliable vitamin B12 sources. Check calcium, iodine, iron, vitamin D and selenium intake too.")
+            case .vegetarian: return AppLocalization.key("Vegetarian diets may need extra attention to iron and vitamin B12 sources.")
+            case .glutenFree: return AppLocalization.key("When avoiding gluten, check iron, folate and B vitamin sources. Gluten-free labels do not establish nutritional adequacy.")
+            case .conflictingProtein: return AppLocalization.key("High and low protein preferences conflict. Choose one to clarify your preference; standard ranges are shown.")
+            case .proteinPreference: return AppLocalization.key("Protein preferences alone do not establish a clinical protein target. Standard ranges are shown.")
+            case .fiber: return AppLocalization.key("For a high-fiber pattern, increase fiber gradually and drink adequate fluids.")
+            case .digestibility: return AppLocalization.key("Digestibility depends on individual tolerance. This preference does not change nutrient requirements.")
+            }
+        }
+    }
+
     struct NutrientRange {
         let lowerGrams: Double
         let upperGrams: Double
@@ -218,7 +310,7 @@ struct UserProfile: Codable, Identifiable {
     }
 
     func calculateMacrosIfProfileComplete() -> Macros? {
-        guard let energy = calculateEstimatedEnergyRequirementKcal() else { return nil }
+        guard let energy = goalEnergyTargetKcal() ?? calculateEstimatedEnergyRequirementKcal() else { return nil }
 
         let proteinPercent = age < 19 ? (10.0...30.0) : (10.0...35.0)
         let fatPercent = age < 19 ? (25.0...35.0) : (20.0...35.0)
@@ -263,5 +355,37 @@ enum ProfileImageEditState: Equatable {
             updatedProfile.profileImageURL = nil
         }
         return updatedProfile
+    }
+}
+
+// A withdrawn profile deliberately omits health fields in Firestore. Sentinel
+// values are never eligible for estimates and are never written back.
+extension UserProfile {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        userId = try c.decode(String.self, forKey: .userId)
+        firstName = try c.decode(String.self, forKey: .firstName)
+        lastName = try c.decode(String.self, forKey: .lastName)
+        ageEligibilityConfirmedAt = try c.decodeIfPresent(Date.self, forKey: .ageEligibilityConfirmedAt)
+        healthDataConsentAt = try c.decodeIfPresent(Date.self, forKey: .healthDataConsentAt)
+        privacyPolicyVersion = try c.decodeIfPresent(String.self, forKey: .privacyPolicyVersion)
+        healthConsentRevision = try c.decodeIfPresent(Int.self, forKey: .healthConsentRevision)
+        healthConsentWithdrawnAt = try c.decodeIfPresent(Date.self, forKey: .healthConsentWithdrawnAt)
+        healthCleanupPending = try c.decodeIfPresent(Bool.self, forKey: .healthCleanupPending)
+        let permitted = ageEligibilityConfirmedAt != nil && healthDataConsentAt != nil
+            && privacyPolicyVersion == LegalLinks.privacyPolicyVersion
+            && healthConsentWithdrawnAt == nil && healthCleanupPending != true
+        dateOfBirth = permitted ? (try c.decodeIfPresent(Date.self, forKey: .dateOfBirth) ?? .distantPast) : .distantPast
+        weight = permitted ? (try c.decodeIfPresent(Double.self, forKey: .weight) ?? 0) : 0
+        height = permitted ? (try c.decodeIfPresent(Double.self, forKey: .height) ?? 0) : 0
+        referenceWeightKg = permitted ? try c.decodeIfPresent(Double.self, forKey: .referenceWeightKg) : nil
+        gender = permitted ? (try c.decodeIfPresent(String.self, forKey: .gender) ?? "other") : "other"
+        activityLevel = permitted ? (try c.decodeIfPresent(String.self, forKey: .activityLevel) ?? "") : ""
+        selectedDiets = permitted ? (try c.decodeIfPresent([String].self, forKey: .selectedDiets) ?? []) : []
+        weightGoal = permitted ? try c.decodeIfPresent(String.self, forKey: .weightGoal) : nil
+        profileImageURL = try c.decodeIfPresent(String.self, forKey: .profileImageURL)
+        canUseGeneralEstimates = permitted ? try c.decodeIfPresent(Bool.self, forKey: .canUseGeneralEstimates) : nil
+        profileWriteRevision = try c.decodeIfPresent(Int.self, forKey: .profileWriteRevision)
+        accountAgeConfirmedAt = try c.decodeIfPresent(Date.self, forKey: .accountAgeConfirmedAt)
     }
 }

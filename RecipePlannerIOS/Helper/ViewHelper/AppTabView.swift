@@ -71,6 +71,7 @@ enum TabItem: String, CaseIterable {
 
 struct AppTabView: View {
     @Environment(WaterManager.self) private var waterManager
+    @Environment(ProfileManager.self) private var profileManager
     @Environment(\.scenePhase) private var scenePhase
     
     @State private var selectedTab: TabItem = .home
@@ -78,15 +79,13 @@ struct AppTabView: View {
     
 // MARK: - Main
     var body: some View {
-        VStack(spacing: 0) {
-            tabContent
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            if !keyboardIsVisible {
-                customTabBar()
+        tabContent
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !keyboardIsVisible {
+                    customTabBar()
+                }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(.dark)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardIsVisible = true
@@ -124,7 +123,15 @@ struct AppTabView: View {
             case .seasonal:
                 NavigationStack { SeasonalCalendarView() }
             case .water:
-                WaterTrackerView()
+                if profileManager.userProfile?.hasCurrentHealthConsent == true {
+                    WaterTrackerView()
+                } else {
+                    ContentUnavailableView {
+                        Label(AppLocalization.key("Health consent required"), systemImage: "drop")
+                    } description: {
+                        Text(AppLocalization.key("You can enable health data processing in Settings. Your account remains active."))
+                    }
+                }
             case .profile:
                 ProfileView()
             case .settings:
@@ -153,7 +160,7 @@ struct AppTabView: View {
                 Rectangle().fill(.ultraThinMaterial)
             }
             // Extend only the visual background through the home-indicator area.
-            // The sibling layout reserves the bar's actual height.
+            // The safe area inset reserves the bar's actual height.
             .ignoresSafeArea(.container, edges: .bottom)
         }
     }

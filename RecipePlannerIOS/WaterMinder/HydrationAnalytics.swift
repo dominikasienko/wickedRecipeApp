@@ -323,6 +323,7 @@ enum HydrationTargetHistoryStore {
         calendar: Calendar = .autoupdatingCurrent,
         firestore: Firestore = Firestore.firestore()
     ) async throws {
+        guard profile.hasCurrentHealthConsent else { return }
         guard Auth.auth().currentUser?.uid == userID else {
             throw WaterEntryMutationError.unauthenticated
         }

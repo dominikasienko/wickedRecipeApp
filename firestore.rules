@@ -19,7 +19,7 @@ service cloud.firestore {
       return exists(recipePath) && get(recipePath).data.userId == uid;
     }
 
-    function profileFieldsAreValid(uid, data) {
+    function completeProfileFieldsAreValid(uid, data) {
       return data.keys().hasAll([
           'uid', 'firstName', 'lastName', 'dateOfBirth', 'weight', 'height',
           'gender', 'activityLevel', 'selectedDiets'
@@ -29,7 +29,7 @@ service cloud.firestore {
           'referenceWeightKg', 'height', 'gender', 'activityLevel',
           'selectedDiets', 'weightGoal', 'profileImageURL',
           'canUseGeneralEstimates', 'ageEligibilityConfirmedAt',
-          'healthDataConsentAt', 'privacyPolicyVersion', 'createdAt', 'updatedAt'
+          'healthDataConsentAt', 'privacyPolicyVersion', 'healthConsentRevision', 'healthConsentWithdrawnAt', 'healthCleanupPending', 'profileWriteRevision', 'accountAgeConfirmedAt', 'createdAt', 'updatedAt'
         ])
         && data.uid == uid
         && data.firstName is string && data.firstName.size() <= 80
@@ -63,6 +63,43 @@ service cloud.firestore {
             || (data.privacyPolicyVersion is string && data.privacyPolicyVersion.size() <= 40));
     }
 
+    function healthConsentActive(data) {
+      return data.get('healthDataConsentAt', null) is timestamp
+        && data.get('ageEligibilityConfirmedAt', null) is timestamp
+        && data.get('privacyPolicyVersion', '') is string
+        && data.get('privacyPolicyVersion', '') == '2026-10-21'
+        && !data.keys().hasAny(['healthConsentWithdrawnAt'])
+        && data.get('healthCleanupPending', false) == false;
+    }
+
+    function profileFieldsAreValid(uid, data) {
+      return completeProfileFieldsAreValid(uid, data)
+        || (data.keys().hasAll(['uid', 'firstName', 'lastName'])
+          && data.keys().hasOnly(['uid', 'firstName', 'lastName', 'profileImageURL', 'accountAgeConfirmedAt', 'createdAt', 'updatedAt'])
+          && data.uid == uid
+          && data.firstName is string && data.firstName.size() <= 80
+          && data.lastName is string && data.lastName.size() <= 80
+          && (!data.keys().hasAny(['profileImageURL']) || data.profileImageURL == null
+              || (data.profileImageURL is string && data.profileImageURL.size() <= 2048)))
+        || (data.keys().hasAll(['uid', 'firstName', 'lastName', 'healthConsentRevision',
+              'healthCleanupPending'])
+          && data.keys().hasOnly(['uid', 'firstName', 'lastName', 'profileImageURL',
+              'privacyPolicyVersion', 'healthConsentRevision', 'healthConsentWithdrawnAt',
+              'healthDataConsentAt', 'ageEligibilityConfirmedAt',
+              'healthCleanupPending', 'accountAgeConfirmedAt', 'createdAt', 'updatedAt'])
+          && data.uid == uid
+          && data.firstName is string && data.firstName.size() <= 80
+          && data.lastName is string && data.lastName.size() <= 80
+          && (!data.keys().hasAny(['profileImageURL']) || data.profileImageURL == null
+              || (data.profileImageURL is string && data.profileImageURL.size() <= 2048))
+          && data.healthConsentRevision is int && data.healthConsentRevision >= 1
+          && (!data.keys().hasAny(['healthConsentWithdrawnAt']) || data.healthConsentWithdrawnAt is timestamp)
+          && (!data.keys().hasAny(['healthDataConsentAt', 'ageEligibilityConfirmedAt'])
+              || (data.get('healthDataConsentAt', null) is timestamp
+                  && data.get('ageEligibilityConfirmedAt', null) is timestamp))
+          && data.healthCleanupPending is bool);
+    }
+
     function validMealPlan(uid, data) {
       return data.keys().hasAll([
           'userId', 'date', 'mealType', 'recipeId', 'recipeName', 'plannedServings',
@@ -90,7 +127,7 @@ service cloud.firestore {
         ])
         && data.userId == uid
         && data.entries is list && data.entries.size() <= 500
-        && data.amountMl is number && data.amountMl >= 0 && data.amountMl <= 0
+        && data.amountMl is number && data.amountMl >= 0 && data.amountMl <= 20000
         && isTimestamp(data.timestamp)
         && (!data.keys().hasAny(['dailyTargetDate']) || data.dailyTargetDate == null || isTimestamp(data.dailyTargetDate))
         && (!data.keys().hasAny(['dailyTargetRecordedAt']) || data.dailyTargetRecordedAt == null || isTimestamp(data.dailyTargetRecordedAt))
@@ -188,18 +225,45 @@ service cloud.firestore {
       allow get: if owns(uid);
       allow list: if false;
       allow create: if owns(uid)
+        && !request.resource.data.keys().hasAny([
+          'healthConsentRevision', 'healthConsentWithdrawnAt', 'healthCleanupPending', 'profileWriteRevision'
+        ])
+        && (healthConsentActive(request.resource.data)
+            || !request.resource.data.keys().hasAny([
+              'dateOfBirth', 'weight', 'height', 'gender', 'activityLevel', 'selectedDiets',
+              'referenceWeightKg', 'weightGoal', 'canUseGeneralEstimates',
+              'healthDataConsentAt', 'ageEligibilityConfirmedAt'
+            ]))
+        && (!request.resource.data.keys().hasAny(['accountAgeConfirmedAt'])
+            || request.resource.data.accountAgeConfirmedAt == request.time)
         && profileFieldsAreValid(uid, request.resource.data)
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
       allow update: if owns(uid)
+        && !resource.data.keys().hasAny(['accountAgeConfirmedAt'])
+        && request.resource.data.accountAgeConfirmedAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountAgeConfirmedAt', 'updatedAt'])
+        && profileFieldsAreValid(uid, request.resource.data);
+      allow update: if owns(uid)
         && profileFieldsAreValid(uid, request.resource.data)
         && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
         && request.resource.data.updatedAt == request.time
+        && request.resource.data.get('healthConsentRevision', 0) == resource.data.get('healthConsentRevision', 0)
+        && (resource.data.get('healthConsentRevision', 0) == 0
+            || !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+              'dateOfBirth', 'weight', 'height', 'gender', 'activityLevel', 'selectedDiets',
+              'referenceWeightKg', 'weightGoal', 'canUseGeneralEstimates', 'profileWriteRevision'
+            ])
+            || request.resource.data.get('profileWriteRevision', -1) == resource.data.healthConsentRevision)
+        && (healthConsentActive(resource.data) || request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'firstName', 'lastName', 'profileImageURL', 'updatedAt', 'createdAt'
+        ]))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'firstName', 'lastName', 'dateOfBirth', 'weight', 'referenceWeightKg',
           'height', 'gender', 'activityLevel', 'selectedDiets', 'weightGoal',
-          'profileImageURL', 'canUseGeneralEstimates', 'ageEligibilityConfirmedAt',
-          'healthDataConsentAt', 'privacyPolicyVersion', 'updatedAt'
+          'profileImageURL', 'canUseGeneralEstimates', 'profileWriteRevision',
+          'updatedAt'
         ]);
       // Only the trusted deletion function removes the profile root and descendants.
       allow delete: if false;
@@ -226,9 +290,14 @@ service cloud.firestore {
       }
 
       match /waterRecords/{recordId} {
-        allow read: if owns(uid);
-        allow create: if owns(uid) && validWaterRecord(uid, request.resource.data);
-        allow update: if owns(uid) && validWaterRecord(uid, request.resource.data)
+        allow read: if owns(uid)
+          && healthConsentActive(get(/databases/$(database)/documents/users/$(uid)).data);
+        allow create: if owns(uid)
+          && healthConsentActive(get(/databases/$(database)/documents/users/$(uid)).data)
+          && validWaterRecord(uid, request.resource.data);
+        allow update: if owns(uid)
+          && healthConsentActive(get(/databases/$(database)/documents/users/$(uid)).data)
+          && validWaterRecord(uid, request.resource.data)
           && request.resource.data.userId == resource.data.userId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'entries', 'amountMl', 'timestamp', 'dailyTargetDate', 'dailyTargetMl',

@@ -123,6 +123,9 @@ struct SettingsView: View {
     @State private var showingLogoutAlert = false
     @State private var showingDeleteAlert = false
     @State private var showingConsentWithdrawalAlert = false
+    @State private var showingConsentGrantAlert = false
+    @State private var consentActionInProgress = false
+    @State private var consentActionFailed = false
     @State private var deleteInProgress = false
     @State private var errorDeleting = false
     @State private var deletePassword = ""
@@ -303,6 +306,19 @@ struct SettingsView: View {
     private var settingsScreenWithAlertsAndExport: some View {
         settingsScreenBase
             .modifier(settingsAlertsModifier)
+            .alert(AppLocalization.key("Give health data consent?"), isPresented: $showingConsentGrantAlert) {
+                Button(AppLocalization.key("I explicitly consent")) {
+                    Task { await changeHealthConsent(grant: true) }
+                }
+                Button(AppLocalization.key("Cancel"), role: .cancel) { }
+            } message: {
+                Text(AppLocalization.key("I confirm I am at least 16 and consent to processing my health profile and hydration logs for personalized estimates. I can withdraw in Settings."))
+            }
+            .alert(AppLocalization.key("Consent change failed"), isPresented: $consentActionFailed) {
+                Button(AppLocalization.key("OK"), role: .cancel) { }
+            } message: {
+                Text(AppLocalization.key("The change or cleanup could not be confirmed. Check your connection and retry in Privacy & Security."))
+            }
             .fileExporter(
                 isPresented: $isShowingExportSheet,
                 document: exportDocument,
@@ -324,7 +340,7 @@ struct SettingsView: View {
         settingsScreenWithAlertsAndExport
             .onAppear {
                 normalizeDefaultMealType()
-                if waterReminderEnabled {
+                if waterReminderEnabled && profileManager.userProfile?.hasCurrentHealthConsent == true {
                     applyReminderSettings()
                 }
             }
@@ -388,11 +404,7 @@ struct SettingsView: View {
             requiresPasswordForDeletion: authManager.usesPasswordProvider,
             onLogout: handleLogout,
             onDelete: { password in Task { await handleDeleteAccount(password: password) } },
-            onWithdrawConsent: {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                    showingDeleteAlert = true
-                }
-            },
+            onWithdrawConsent: { Task { await changeHealthConsent(grant: false) } },
             onResetWater: { Task { await resetWaterHistory() } },
             onResetMealPlan: { Task { await resetMealPlanHistory() } },
             onClearShoppingList: { shoppingListManager.clearAll() },
@@ -615,6 +627,7 @@ struct SettingsView: View {
     private var notificationsSection: some View {
         Section(header: Text("Notifications").foregroundStyle(.gray)) {
             Toggle("Water Reminders", isOn: $waterReminderEnabled)
+                .disabled(profileManager.userProfile?.hasCurrentHealthConsent != true)
                 .listRowBackground(Color.black.opacity(0.2))
                 .tint(.wickedGreen)
 
@@ -730,6 +743,22 @@ struct SettingsView: View {
         }
     }
 
+    @MainActor
+    private func changeHealthConsent(grant: Bool) async {
+        guard !consentActionInProgress else { return }
+        consentActionInProgress = true
+        defer { consentActionInProgress = false }
+        do {
+            try await profileManager.setHealthConsent(grant: grant, confirmed: grant)
+            if !grant {
+                waterReminderEnabled = false
+                notificationManager.cancelAllWaterReminders()
+            }
+        } catch {
+            consentActionFailed = true
+        }
+    }
+
     private var privacyAndSecuritySection: some View {
         Section(header: Text("Privacy & Security").foregroundStyle(.gray)) {
             Button {
@@ -739,7 +768,8 @@ struct SettingsView: View {
             }
             .listRowBackground(Color.black.opacity(0.2))
 
-            if let healthConsentDate = profileManager.userProfile?.healthDataConsentAt {
+            if profileManager.userProfile?.hasCurrentHealthConsent == true,
+               let healthConsentDate = profileManager.userProfile?.healthDataConsentAt {
                 HStack {
                     Label("Health data consent", systemImage: "heart.text.square.fill")
                     Spacer()
@@ -755,12 +785,29 @@ struct SettingsView: View {
                     Label("Withdraw health data consent", systemImage: "hand.raised.slash.fill")
                 }
                 .listRowBackground(Color.black.opacity(0.2))
+                .disabled(consentActionInProgress)
             } else {
                 Text("No health data consent is recorded for this account.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .listRowBackground(Color.black.opacity(0.2))
+                Button {
+                    if profileManager.userProfile?.healthCleanupPending == true {
+                        Task { await changeHealthConsent(grant: false) }
+                    } else {
+                        showingConsentGrantAlert = true
+                    }
+                } label: {
+                    if profileManager.userProfile?.healthCleanupPending == true {
+                        Text(AppLocalization.key("Retry health data cleanup"))
+                    } else {
+                        Text(AppLocalization.key("Give health data consent"))
+                    }
+                }
+                .disabled(consentActionInProgress)
             }
+            Text(AppLocalization.key("Health consent covers profile measurements, dietary preferences and hydration logs for personalized estimates. Your account remains active after withdrawal."))
+                .font(.caption).foregroundStyle(.secondary)
 
             Button {
                 openSettings()
@@ -883,6 +930,10 @@ struct SettingsView: View {
     }
 
     private func applyReminderSettings() {
+        guard profileManager.userProfile?.hasCurrentHealthConsent == true else {
+            notificationManager.cancelAllWaterReminders()
+            return
+        }
         notificationManager.toggleWaterReminders(
             isOn: waterReminderEnabled,
             intervalHours: waterReminderIntervalHours,
@@ -1135,10 +1186,10 @@ private struct SettingsAlerts: ViewModifier {
                 Text(AppLocalization.key("This permanently removes your profile, recipes and photos, hydration history, meal plans and local shopping list. You must verify your sign-in first. This action cannot be undone."))
             }
             .alert(AppLocalization.key("Withdraw health data consent?"), isPresented: $showingConsentWithdrawalAlert) {
-                Button(AppLocalization.key("Delete account"), role: .destructive) { onWithdrawConsent() }
+                Button(AppLocalization.key("Withdraw health data consent"), role: .destructive) { onWithdrawConsent() }
                 Button(AppLocalization.key("Cancel"), role: .cancel) { }
             } message: {
-                Text(AppLocalization.key("In this version, the app needs your health data to work. To withdraw your consent, delete your account. Your data will be removed."))
+                Text(AppLocalization.key("Your health profile and hydration history will be removed. Your account, recipes and shopping lists will remain."))
             }
             .alert("Reset Password", isPresented: $showingPasswordAlert) {
                 Button("OK") { }

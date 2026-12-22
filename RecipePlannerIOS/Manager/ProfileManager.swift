@@ -9,6 +9,7 @@
 import Observation
 import FirebaseAuth
 import FirebaseFirestore
+import FirebaseFunctions
 
 @Observable
 class ProfileManager {
@@ -18,26 +19,102 @@ class ProfileManager {
     
     var userProfile: UserProfile?
     private(set) var didCreateDefaultProfile = false
+    @ObservationIgnored private var profileListener: ListenerRegistration?
+
+    func stopProfileListener() {
+        profileListener?.remove()
+        profileListener = nil
+    }
+
+    private func listenToProfile(userId: String) {
+        stopProfileListener()
+        profileListener = db().collection("users").document(userId)
+            .addSnapshotListener(includeMetadataChanges: true) { [weak self] snapshot, error in
+                guard let self else { return }
+                if let error {
+                    FirebaseOperationDiagnostics.log(error, service: "Firestore", operation: "listenProfile", resourceTemplate: "users/{uid}")
+                    Task { @MainActor in
+                        guard Auth.auth().currentUser?.uid == userId else { return }
+                        self.userProfile = self.userProfile?.clearingLocalHealthData()
+                    }
+                    return
+                }
+                if let snapshot, snapshot.metadata.isFromCache {
+                    Task { @MainActor in
+                        guard Auth.auth().currentUser?.uid == userId else { return }
+                        self.userProfile = self.userProfile?.clearingLocalHealthData()
+                    }
+                    return
+                }
+                guard let snapshot, !snapshot.metadata.hasPendingWrites,
+                      let profile = try? snapshot.data(as: UserProfile.self) else { return }
+                Task { @MainActor in
+                    guard Auth.auth().currentUser?.uid == userId else { return }
+                    self.userProfile = profile
+                }
+            }
+    }
+
+    func confirmAccountAge() async throws {
+        guard let uid = Auth.auth().currentUser?.uid else {
+            throw NSError(domain: "ProfileError", code: 403)
+        }
+        let document = db().collection("users").document(uid)
+        try await document.updateData([
+            "accountAgeConfirmedAt": FieldValue.serverTimestamp(),
+            "updatedAt": FieldValue.serverTimestamp()
+        ])
+    }
+
+    func setHealthConsent(grant: Bool, confirmed: Bool = false) async throws {
+        guard let uid = Auth.auth().currentUser?.uid else {
+            throw NSError(domain: "ProfileError", code: 403)
+        }
+        let callable = Functions.functions(region: "europe-west1").httpsCallable("setHealthConsent")
+        _ = try await callable.call([
+            "grant": grant,
+            "explicitConsent": confirmed,
+            "minimumAgeConfirmed": confirmed,
+            "policyVersion": LegalLinks.privacyPolicyVersion
+        ])
+        // A server read confirms the new state before presenting success.
+        let snapshot = try await db().collection("users").document(uid).getDocument(source: .server)
+        let profile = try snapshot.data(as: UserProfile.self)
+        guard grant ? profile.hasCurrentHealthConsent : (!profile.hasCurrentHealthConsent && profile.healthCleanupPending != true) else {
+            throw NSError(domain: "ProfileError", code: 409)
+        }
+        await MainActor.run { self.userProfile = profile }
+    }
 
 // MARK:  --- UTWORZENIE DOMYŚLNEGO PROFILU ---
     private func createDefaultProfile(userId: String) -> UserProfile {
-        return UserProfile(
-            id: nil,
-            userId: userId,
-            firstName: "",
-            lastName: "",
-            dateOfBirth: Date(),
-            weight: 70.0,
-            height: 170.0,
-            gender: "other",
-            activityLevel: "",
-            selectedDiets: [],
-            weightGoal: nil,
-            profileImageURL: nil,
-            canUseGeneralEstimates: false
-        )
+        var profile = UserProfile.empty(userId: userId)
+        profile.firstName = ""
+        profile.lastName = ""
+        profile.dateOfBirth = .distantPast
+        profile.weight = 0
+        profile.height = 0
+        return profile
     }
-    
+
+    /// Create an account profile without collecting health information.
+    func createBasicProfile(uid: String, firstName: String, lastName: String, imageURL: String?, ageConfirmed: Bool = false) async throws {
+        guard Auth.auth().currentUser?.uid == uid else {
+            throw NSError(domain: "ProfileError", code: 403)
+        }
+        let document = db().collection("users").document(uid)
+        var fields: [String: Any] = [
+            "uid": uid, "firstName": firstName, "lastName": lastName,
+            "createdAt": FieldValue.serverTimestamp(), "updatedAt": FieldValue.serverTimestamp()
+        ]
+        if let imageURL { fields["profileImageURL"] = imageURL }
+        if ageConfirmed { fields["accountAgeConfirmedAt"] = FieldValue.serverTimestamp() }
+        try await document.setData(fields)
+        let snapshot = try await document.getDocument(source: .server)
+        let profile = try snapshot.data(as: UserProfile.self)
+        await MainActor.run { self.userProfile = profile }
+    }
+
     /// Zapisuje dane profilowe użytkownika do Firestore.
     func saveUserProfile(profile: UserProfile, uid: String, removingProfileImage: Bool = false) async throws {
         guard Auth.auth().currentUser?.uid == uid, profile.userId == uid else {
@@ -78,7 +155,7 @@ class ProfileManager {
         }
         await MainActor.run { self.didCreateDefaultProfile = false }
         let docRef = db().collection("users").document(userId)
-        let document = try await docRef.getDocument()
+        let document = try await docRef.getDocument(source: .server)
 
         if document.exists {
             do {
@@ -103,7 +180,7 @@ class ProfileManager {
         } else {
             let defaultProfile = createDefaultProfile(userId: userId)
             do {
-                try await writeProfile(defaultProfile, to: docRef, removingProfileImage: false)
+                try await createBasicProfile(uid: userId, firstName: "", lastName: "", imageURL: nil)
             } catch {
                 print("ProfileManager: Default profile creation failed.")
                 throw error
@@ -119,9 +196,11 @@ class ProfileManager {
                 print("ProfileManager: Today's unavailable hydration target could not be recorded: \(error.localizedDescription)")
             }
         }
+        listenToProfile(userId: userId)
     }
     
     func clearLocalData() {
+        stopProfileListener()
         userProfile = nil
         didCreateDefaultProfile = false
     }
@@ -137,22 +216,33 @@ class ProfileManager {
 
         let snapshot = try await document.getDocument()
         if snapshot.exists {
+            // Consent changes are server-only. Ordinary profile edits cannot
+            // restore a withdrawn consent or overwrite its revision.
+            for key in ["healthDataConsentAt", "ageEligibilityConfirmedAt", "privacyPolicyVersion",
+                        "healthConsentRevision", "healthConsentWithdrawnAt", "healthCleanupPending"] {
+                fields.removeValue(forKey: key)
+            }
+            if !profile.hasCurrentHealthConsent {
+                let allowed = Set(["uid", "firstName", "lastName", "profileImageURL", "updatedAt"])
+                fields = fields.filter { allowed.contains($0.key) }
+            } else if let revision = profile.healthConsentRevision {
+                fields["profileWriteRevision"] = revision
+            }
             fields.removeValue(forKey: "createdAt")
             if snapshot.data()?["createdAt"] == nil {
                 fields["createdAt"] = FieldValue.serverTimestamp()
             }
-            if profile.referenceWeightKg == nil { fields["referenceWeightKg"] = FieldValue.delete() }
-            if profile.weightGoal == nil { fields["weightGoal"] = FieldValue.delete() }
+            if profile.hasCurrentHealthConsent && profile.referenceWeightKg == nil { fields["referenceWeightKg"] = FieldValue.delete() }
+            if profile.hasCurrentHealthConsent && profile.weightGoal == nil { fields["weightGoal"] = FieldValue.delete() }
             if profile.profileImageURL == nil || removingProfileImage {
                 fields["profileImageURL"] = FieldValue.delete()
             }
-            if profile.canUseGeneralEstimates == nil { fields["canUseGeneralEstimates"] = FieldValue.delete() }
-            if profile.ageEligibilityConfirmedAt == nil { fields["ageEligibilityConfirmedAt"] = FieldValue.delete() }
-            if profile.healthDataConsentAt == nil { fields["healthDataConsentAt"] = FieldValue.delete() }
-            if profile.privacyPolicyVersion == nil { fields["privacyPolicyVersion"] = FieldValue.delete() }
             try await document.updateData(fields)
         } else {
             fields["createdAt"] = FieldValue.serverTimestamp()
+            if profile.ageEligibilityConfirmedAt != nil {
+                fields["accountAgeConfirmedAt"] = FieldValue.serverTimestamp()
+            }
             try await document.setData(fields)
         }
     }

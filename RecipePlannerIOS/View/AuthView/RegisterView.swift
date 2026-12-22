@@ -81,11 +81,14 @@ struct RegisterView: View {
                         )
 
                         accountSection
-                        personalSection
-                        physicalSection
-                        goalsSection
-                        generalEstimatesSection
+                        if !consentsToHealthData { basicNameSection }
                         legalConsentSection
+                        if consentsToHealthData {
+                            personalSection
+                            physicalSection
+                            goalsSection
+                            generalEstimatesSection
+                        }
 
                         Button(AppLocalization.key( "Register & Create Profile"), action: registerAndCreateProfile)
                             .font(.headline.weight(.semibold))
@@ -94,7 +97,7 @@ struct RegisterView: View {
                             .background(Color.wickedGreen)
                             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                             .padding(.top, 6)
-                            .disabled(isSocialAuthInProgress || !confirmsMinimumAge || !consentsToHealthData)
+                            .disabled(isSocialAuthInProgress || !confirmsMinimumAge)
                             .keyboardShortcut(.defaultAction)
                     }
                     .padding(.horizontal, 20)
@@ -210,6 +213,13 @@ struct RegisterView: View {
                     }
                     .foregroundStyle(.white)
             }
+        }
+    }
+
+    private var basicNameSection: some View {
+        RegisterSectionCard(title: AppLocalization.key("Personal Details")) {
+            TextField(AppLocalization.key("Name"), text: $firstName).foregroundStyle(.white)
+            TextField(AppLocalization.key("Surname"), text: $lastName).foregroundStyle(.white)
         }
     }
 
@@ -374,7 +384,7 @@ struct RegisterView: View {
                     Text(AppLocalization.key("Health data consent"))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
-                    Text(AppLocalization.key("I explicitly consent to processing my age, weight, height, activity, dietary preferences and hydration logs to calculate personalized nutrition and hydration estimates. I can withdraw this consent in Settings by permanently deleting my account and associated data."))
+                    Text(AppLocalization.key("I explicitly consent to processing my age, weight, height, activity, dietary preferences and hydration logs to calculate personalized nutrition and hydration estimates. I can withdraw this consent in Settings without deleting my account."))
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.72))
                 }
@@ -434,36 +444,29 @@ struct RegisterView: View {
             return
         }
 
-        guard !self.gender.isEmpty,
-              !self.selectedActivity.isEmpty,
-              !self.selectedWeightGoal.isEmpty else {
-            self.errorMessage = AppLocalization.key("Please select a sex category, activity category, and weight goal.")
-            return
-        }
-
         guard confirmsMinimumAge else {
             self.errorMessage = AppLocalization.key("Confirm that you are at least 16 years old to continue.")
             return
         }
 
-        guard consentsToHealthData else {
-            self.errorMessage = AppLocalization.key("Consent to health data processing is required to create an account.")
-            return
-        }
-
-        guard AgeEligibility.isEligible(dateOfBirth: self.dateOfBirth) else {
-            self.errorMessage = AppLocalization.key("Date of birth must describe an age between 16 and 100.")
-            return
-        }
-
-        guard let weight = ProfileMeasurementInput.parse(weightInput), (30...300).contains(weight) else {
-            self.errorMessage = AppLocalization.key( "Weight must be between 30 and 300 kg.")
-            return
-        }
-
-        guard let height = ProfileMeasurementInput.parse(heightInput), (120...250).contains(height) else {
-            self.errorMessage = AppLocalization.key( "Height must be between 120 and 250 cm.")
-            return
+        var weight = 0.0
+        var height = 0.0
+        if consentsToHealthData {
+            guard !gender.isEmpty, !selectedActivity.isEmpty, !selectedWeightGoal.isEmpty else {
+                self.errorMessage = AppLocalization.key("Please select a sex category, activity category, and weight goal.")
+                return
+            }
+            guard AgeEligibility.isEligible(dateOfBirth: dateOfBirth) else {
+                self.errorMessage = AppLocalization.key("Date of birth must describe an age between 16 and 100.")
+                return
+            }
+            guard let parsedWeight = ProfileMeasurementInput.parse(weightInput), (30...300).contains(parsedWeight),
+                  let parsedHeight = ProfileMeasurementInput.parse(heightInput), (120...250).contains(parsedHeight) else {
+                self.errorMessage = AppLocalization.key("Check your weight and height.")
+                return
+            }
+            weight = parsedWeight
+            height = parsedHeight
         }
 
         Task {
@@ -475,6 +478,12 @@ struct RegisterView: View {
 
                 if let imageData = self.userImageData {
                     imageURL = try await self.storageManager.uploadProfileImage(data: imageData, userId: uid)
+                }
+
+                if !consentsToHealthData {
+                    try await profileManager.createBasicProfile(uid: uid, firstName: firstName, lastName: lastName, imageURL: imageURL, ageConfirmed: true)
+                    dismiss()
+                    return
                 }
 
                 let profile = UserProfile(
