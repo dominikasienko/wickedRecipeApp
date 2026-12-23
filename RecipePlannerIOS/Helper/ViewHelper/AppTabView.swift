@@ -44,6 +44,18 @@ enum TabItem: String, CaseIterable {
         }
     }
 
+    var tabBarTitle: LocalizedStringKey {
+        switch self {
+        case .home: return "Home tab label"
+        case .favorites: return "Favorites"
+        case .calendar: return "Calendar"
+        case .seasonal: return "Seasonal tab label"
+        case .water: return "Water"
+        case .profile: return "Profile"
+        case .settings: return "Settings tab label"
+        }
+    }
+
     var accessibilityIdentifier: String {
         switch self {
         case .home: return "tab.home"
@@ -147,10 +159,32 @@ struct AppTabView: View {
             Divider()
                 .background(Color.white.opacity(0.2))
 
-            ViewThatFits(in: .horizontal) {
-                tabItems(showingTitles: true)
-                tabItems(showingTitles: false)
+            HStack(spacing: 0) {
+                ForEach(TabItem.allCases, id: \.self) { tab in
+                    Button {
+                        selectedTab = tab
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: tab.iconName)
+                                .font(.system(size: 22))
+
+                            Text(tab.tabBarTitle)
+                                .font(.caption2.weight(.medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .allowsTightening(true)
+                        }
+                        .foregroundStyle(selectedTab == tab ? Color.glindaPink : .gray)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 48)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(Text(tab.localizedTitle))
+                    .accessibilityIdentifier(tab.accessibilityIdentifier)
+                    .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
+                }
             }
+            .padding(.horizontal, 4)
             .accessibilityIdentifier("navigation.bar")
         }
         .background {
@@ -164,36 +198,4 @@ struct AppTabView: View {
         }
     }
 
-    private func tabItems(showingTitles: Bool) -> some View {
-        HStack(alignment: .center, spacing: showingTitles ? 16 : 0) {
-            ForEach(TabItem.allCases, id: \.self) { tab in
-                Button {
-                    selectedTab = tab
-                } label: {
-                    VStack(spacing: 4) {
-                        Image(systemName: tab.iconName)
-                            .font(.system(size: 22))
-
-                        if showingTitles {
-                            Text(tab.localizedTitle)
-                                .font(.caption2)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
-                    }
-                    .foregroundStyle(selectedTab == tab ? Color.glindaPink : .gray)
-                    .frame(
-                        minWidth: showingTitles ? 60 : 44,
-                        maxWidth: showingTitles ? nil : .infinity
-                    )
-                    // Keep the full 44-point target above the home-indicator safe area.
-                    .frame(height: showingTitles ? 56 : 44)
-                    .contentShape(Rectangle())
-                }
-                .accessibilityLabel(Text(tab.localizedTitle))
-                .accessibilityIdentifier(tab.accessibilityIdentifier)
-            }
-        }
-        .padding(.horizontal, showingTitles ? 8 : 4)
-    }
 }

@@ -36,7 +36,7 @@ struct ShoppingListView: View {
 
     var body: some View {
         NavigationStack {
-            ZStack(alignment: .bottomTrailing) {
+            ZStack {
                 Color.darkBackground.ignoresSafeArea()
                 WickedAmbientGlowLayer(pinkOpacity: 0.3, greenOpacity: 0.3, greenDiameter: 200)
                     .ignoresSafeArea()
@@ -135,26 +135,37 @@ struct ShoppingListView: View {
                             .foregroundStyle(.white.opacity(0.55))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 4)
-                            .padding(.bottom, 90)
+                            .accessibilityIdentifier("shoppingList.footerNote")
                     }
                     .padding(.horizontal)
                     .padding(.top, 12)
                     .wickedReadableWidth(920)
                 }
-
-                Button {
-                    isShowingAddSheet = true
-                } label: {
-                    Label("Add product", systemImage: "plus")
-                        .font(.headline)
-                        .padding(.horizontal, 18)
-                        .frame(height: 54)
-                        .background(Color.glindaPink, in: Capsule())
-                        .foregroundStyle(.black)
-                        .shadow(radius: 10)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    HStack {
+                        Spacer()
+                        Button {
+                            isShowingAddSheet = true
+                        } label: {
+                            Label("Add product", systemImage: "plus")
+                                .font(.headline)
+                                .padding(.horizontal, 18)
+                                .frame(height: 54)
+                                .background(Color.glindaPink, in: Capsule())
+                                .foregroundStyle(.black)
+                                .shadow(radius: 10)
+                        }
+                        .accessibilityIdentifier("shoppingList.addItem")
+                    }
+                    .padding(16)
+                    .background {
+                        ZStack {
+                            Color.darkBackground.opacity(0.9)
+                            Rectangle().fill(.ultraThinMaterial)
+                        }
+                        .ignoresSafeArea(.container, edges: .bottom)
+                    }
                 }
-                .padding()
-                .accessibilityIdentifier("shoppingList.addItem")
             }
             .navigationTitle("Shopping list")
             .navigationBarTitleDisplayMode(.inline)

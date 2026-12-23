@@ -14,7 +14,7 @@ final class RecipePlannerIOSUITests: XCTestCase {
     override func setUpWithError() throws {
         // Zatrzymuje testy w momencie wystąpienia pierwszego błędu
         continueAfterFailure = false
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-appLanguagePreference", "system"]
         // Uruchamia aplikację przed każdym testem
         app.launch()
     }
@@ -217,6 +217,76 @@ final class RecipePlannerIOSUITests: XCTestCase {
             waitForCustomTab(in: app, identifier: RecipePlannerUITestIdentifiers.profileTab, name: "Profile").exists,
             "The Profile tab should be visible."
         )
+        XCTAssertTrue(
+            waitForCustomTab(in: app, identifier: RecipePlannerUITestIdentifiers.favoritesTab, name: "Favorites").exists,
+            "The Favorites tab should be visible."
+        )
+        XCTAssertTrue(
+            waitForCustomTab(in: app, identifier: RecipePlannerUITestIdentifiers.seasonalTab, name: "Seasonal").exists,
+            "The Seasonal tab should be visible."
+        )
+        XCTAssertTrue(
+            waitForCustomTab(in: app, identifier: RecipePlannerUITestIdentifiers.settingsTab, name: "Settings").exists,
+            "The Settings tab should be visible."
+        )
+    }
+
+    /// Verifies tab labels resolve through the app locale for explicit and system language preferences.
+    @MainActor
+    func testTabBarLabelsFollowAppLanguagePreference() throws {
+        let tabIdentifiers = [
+            RecipePlannerUITestIdentifiers.homeTab,
+            RecipePlannerUITestIdentifiers.favoritesTab,
+            RecipePlannerUITestIdentifiers.calendarTab,
+            RecipePlannerUITestIdentifiers.seasonalTab,
+            RecipePlannerUITestIdentifiers.waterTrackerTab,
+            RecipePlannerUITestIdentifiers.profileTab,
+            RecipePlannerUITestIdentifiers.settingsTab
+        ]
+        let localizedLabels: [String: [String]] = [
+            "en": ["Home", "Favorites", "Calendar", "Seasonal", "Water tracker", "Profile", "Settings"],
+            "pl": ["Strona główna", "Ulubione", "Kalendarz", "Sezonowe", "Monitor wody", "Profil", "Ustawienia"],
+            "de": ["Startseite", "Favoriten", "Kalender", "Saisonal", "Wassertracker", "Profil", "Einstellungen"],
+            "fr": ["Accueil", "Favoris", "Calendrier", "De saison", "Suivi d’eau", "Profil", "Paramètres"],
+            "es": ["Inicio", "Favoritos", "Calendario", "De temporada", "Registro de agua", "Perfil", "Ajustes"],
+            "it": ["Pagina iniziale", "Preferiti", "Calendario", "Di stagione", "Monitor idratazione", "Profilo", "Impostazioni"]
+        ]
+        let locales = ["en", "pl", "de", "fr", "es", "it"]
+
+        for language in locales {
+            app.terminate()
+            app.launchArguments = [
+                "-AppleLanguages", "(en)",
+                "-AppleLocale", "en_US",
+                "-appLanguagePreference", language
+            ]
+            app.launch()
+
+            let expectedLabels = try XCTUnwrap(localizedLabels[language])
+            var previousTabMaxX: CGFloat?
+            for (index, identifier) in tabIdentifiers.enumerated() {
+                let tab = waitForCustomTab(in: app, identifier: identifier, name: expectedLabels[index])
+                XCTAssertEqual(tab.label, expectedLabels[index], "Incorrect tab label for app language \(language).")
+                XCTAssertGreaterThanOrEqual(tab.frame.width, 44, "Tab touch targets should remain usable in \(language).")
+                if let previousTabMaxX {
+                    XCTAssertLessThanOrEqual(previousTabMaxX, tab.frame.minX + 1, "Tab controls must not overlap in \(language).")
+                }
+                previousTabMaxX = tab.frame.maxX
+            }
+        }
+
+        // The app uses Locale.autoupdatingCurrent when the preference is "system".
+        app.terminate()
+        app.launchArguments = [
+            "-AppleLanguages", "(de)",
+            "-AppleLocale", "de_DE",
+            "-appLanguagePreference", "system"
+        ]
+        app.launch()
+        for (index, identifier) in tabIdentifiers.enumerated() {
+            let tab = waitForCustomTab(in: app, identifier: identifier, name: localizedLabels["de"]![index])
+            XCTAssertEqual(tab.label, localizedLabels["de"]![index], "System language should supply the German tab label.")
+        }
     }
 
     /// Verifies the root content area stays above the shared bar on every tab.
@@ -241,6 +311,11 @@ final class RecipePlannerIOSUITests: XCTestCase {
 
         for tab in tabs {
             let tabButton = tapCustomTab(in: app, identifier: tab.identifier, name: tab.name)
+            XCTAssertGreaterThanOrEqual(
+                tabButton.frame.height,
+                44,
+                "The \(tab.name) tab must keep an accessible minimum touch height."
+            )
 
             let screen = app.descendants(matching: .any)
                 .matching(identifier: tab.screenIdentifier)
@@ -252,6 +327,29 @@ final class RecipePlannerIOSUITests: XCTestCase {
                 "The \(tab.name) content container must end above the custom tab bar."
             )
         }
+    }
+
+    /// The shopping-list action is pinned outside the scroll content so the last note stays reachable.
+    @MainActor
+    func testShoppingListBottomActionDoesNotCoverScrollableContent() throws {
+        tapCustomTab(in: app, identifier: RecipePlannerUITestIdentifiers.calendarTab, name: "Calendar")
+
+        let shoppingListButton = app.buttons["mealPlanner.shoppingList"]
+        XCTAssertTrue(shoppingListButton.waitForExistence(timeout: 10), "The shopping-list action should be available from Meal Plan.")
+        shoppingListButton.tap()
+
+        let addButton = app.buttons["shoppingList.addItem"]
+        let finalNote = app.staticTexts["shoppingList.footerNote"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10), "The pinned add action should be visible in Shopping List.")
+        XCTAssertTrue(finalNote.waitForExistence(timeout: 10), "The end of the shopping-list content should be present.")
+
+        for _ in 0..<12 where !finalNote.isHittable {
+            app.swipeUp()
+        }
+
+        XCTAssertTrue(finalNote.isHittable, "The final scroll content should remain reachable above the pinned action.")
+        XCTAssertTrue(addButton.isHittable, "The pinned add action should remain tappable.")
+        XCTAssertLessThanOrEqual(finalNote.frame.maxY, addButton.frame.minY, "The action must not cover the final content.")
     }
 
     /// Verifies the bottom action in a real recipe detail remains visible above the tab bar.

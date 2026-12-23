@@ -177,6 +177,7 @@ struct MealPlannerView: View {
                         Label("Shopping list", systemImage: "list.clipboard.fill")
                             .foregroundStyle(Color.wickedGreen)
                     }
+                    .accessibilityIdentifier("mealPlanner.shoppingList")
                 }
             }
             .alert("Meal plan saved", isPresented: $showMealPlanConfirmation) {
