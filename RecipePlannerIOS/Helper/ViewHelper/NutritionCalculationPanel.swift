@@ -105,6 +105,7 @@ private struct NutritionValuesCard: View {
                     .foregroundStyle(.white.opacity(0.72))
                 Link(AppLocalization.key("Open Food Facts (ODbL)"), destination: LegalLinks.openFoodFacts)
                 Link(AppLocalization.key("USDA FoodData Central"), destination: LegalLinks.usdaFoodDataCentral)
+                    .accessibilityIdentifier("recipe.nutrition.usda")
             }
             .font(.caption)
             .tint(Color.wickedGreen)

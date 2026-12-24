@@ -91,13 +91,15 @@ struct AppTabView: View {
     
 // MARK: - Main
     var body: some View {
-        tabContent
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !keyboardIsVisible {
-                    customTabBar()
-                }
+        VStack(spacing: 0) {
+            tabContent
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if !keyboardIsVisible {
+                customTabBar()
+                    .fixedSize(horizontal: false, vertical: true)
             }
+        }
         .preferredColorScheme(.dark)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             keyboardIsVisible = true
@@ -155,47 +157,70 @@ struct AppTabView: View {
     }
     
     private func customTabBar() -> some View {
+        AppBottomNavigationBar(selectedTab: $selectedTab)
+    }
+}
+
+/// The parent reserves this bar's measured height. Only its background extends
+/// into the container safe area, leaving the controls above the home indicator.
+private struct AppBottomNavigationBar: View {
+    @Environment(\.displayScale) private var displayScale
+    @Binding var selectedTab: TabItem
+
+    private let backgroundColor = Color(red: 0.16, green: 0.16, blue: 0.16)
+
+    var body: some View {
         VStack(spacing: 0) {
-            Divider()
-                .background(Color.white.opacity(0.2))
+            Rectangle()
+                .fill(Color.white.opacity(0.14))
+                .frame(height: 1 / displayScale)
+                .accessibilityHidden(true)
 
             HStack(spacing: 0) {
                 ForEach(TabItem.allCases, id: \.self) { tab in
-                    Button {
-                        selectedTab = tab
-                    } label: {
-                        VStack(spacing: 3) {
-                            Image(systemName: tab.iconName)
-                                .font(.system(size: 22))
-
-                            Text(tab.tabBarTitle)
-                                .font(.caption2.weight(.medium))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                                .allowsTightening(true)
-                        }
-                        .foregroundStyle(selectedTab == tab ? Color.glindaPink : .gray)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 48)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(Text(tab.localizedTitle))
-                    .accessibilityIdentifier(tab.accessibilityIdentifier)
-                    .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
+                    tabButton(tab)
                 }
             }
             .padding(.horizontal, 4)
             .accessibilityIdentifier("navigation.bar")
         }
         .background {
-            ZStack {
-                Color.darkBackground.opacity(0.88)
-                Rectangle().fill(.ultraThinMaterial)
-            }
-            // Extend only the visual background through the home-indicator area.
-            // The safe area inset reserves the bar's actual height.
-            .ignoresSafeArea(.container, edges: .bottom)
+            backgroundColor
+                .ignoresSafeArea(.container, edges: .bottom)
         }
     }
 
+    private func tabButton(_ tab: TabItem) -> some View {
+        let isSelected = selectedTab == tab
+
+        return Button {
+            selectedTab = tab
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: tab.iconName)
+                    .font(.system(size: 20, weight: .semibold))
+                    .frame(width: 34, height: 25)
+                    .background {
+                        if isSelected {
+                            Capsule().fill(Color.glindaPink.opacity(0.15))
+                        }
+                    }
+                    .accessibilityHidden(true)
+
+                Text(tab.tabBarTitle)
+                    .font(.caption2.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .allowsTightening(true)
+            }
+            .foregroundStyle(isSelected ? Color.glindaPink : Color.white.opacity(0.72))
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(tab.localizedTitle))
+        .accessibilityIdentifier(tab.accessibilityIdentifier)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
 }

@@ -258,6 +258,7 @@ struct EditRecipeView: View {
                         activeAlert = .confirmDeletion
                     }
                     .disabled(isSaving || isDeleting)
+                    .accessibilityIdentifier("recipe.edit.delete")
                     .listRowBackground(customListRowBackground)
                     .foregroundStyle(.red)
                 }

@@ -244,6 +244,7 @@ struct RecipeDetailView: View {
                             Circle().stroke(Color.white.opacity(0.2), lineWidth: 1)
                         )
                 }
+                .accessibilityIdentifier("recipe.detail.edit")
             }
             .padding(.horizontal)
             .padding(.top, safeTopInset + 6)

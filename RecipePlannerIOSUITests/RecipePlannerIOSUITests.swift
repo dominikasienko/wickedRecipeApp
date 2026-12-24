@@ -392,6 +392,48 @@ final class RecipePlannerIOSUITests: XCTestCase {
         attachScreenshot(named: "Recipe detail action above custom tab bar")
     }
 
+    @MainActor
+    private func openSavedRecipeForLayoutCheck() {
+        tapCustomTab(in: app, identifier: RecipePlannerUITestIdentifiers.homeTab, name: "Home")
+        let card = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH %@", RecipePlannerUITestIdentifiers.homeRecipeCardPrefix)
+        ).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "The test account needs a saved recipe.")
+        for _ in 0..<12 where !card.isHittable { app.swipeUp() }
+        XCTAssertTrue(card.isHittable)
+        card.tap()
+        XCTAssertTrue(app.buttons[RecipePlannerUITestIdentifiers.recipeDetailBack].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testEditRecipeDeleteActionClearsTabBar() throws {
+        openSavedRecipeForLayoutCheck()
+        let edit = app.buttons["recipe.detail.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        edit.tap()
+        let delete = app.buttons["recipe.edit.delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        for _ in 0..<25 where !delete.isHittable { app.swipeUp() }
+        let tab = app.buttons[RecipePlannerUITestIdentifiers.homeTab]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        XCTAssertTrue(delete.isHittable)
+        XCTAssertLessThanOrEqual(delete.frame.maxY, tab.frame.minY)
+        attachScreenshot(named: "Edit recipe delete action above tab bar")
+    }
+
+    @MainActor
+    func testRecipeNutritionSourceClearsTabBar() throws {
+        openSavedRecipeForLayoutCheck()
+        let source = app.links["recipe.nutrition.usda"]
+        XCTAssertTrue(source.waitForExistence(timeout: 10), "The first saved recipe must have stored nutrition data.")
+        for _ in 0..<25 where !source.isHittable { app.swipeUp() }
+        let tab = app.buttons[RecipePlannerUITestIdentifiers.homeTab]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        XCTAssertTrue(source.isHittable)
+        XCTAssertLessThanOrEqual(source.frame.maxY, tab.frame.minY)
+        attachScreenshot(named: "Recipe nutrition source above tab bar")
+    }
+
     /// Checks that navigation returns after editing and leaves room for the keyboard.
     @MainActor
     func testTabBarReturnsAfterSearchAndRecipeEntry() throws {
